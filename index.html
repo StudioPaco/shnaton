@@ -234,6 +234,8 @@ body.tvmode #app { max-width: none; padding: 0; min-height: 100vh; }
 .devs button.on em { color: var(--ok); }
 .devs button:disabled { opacity: .5; }
 .tvwait p b { color: var(--text); font-weight: 700; }
+.tvnote.off { color: var(--dim); }
+.tvnote.bad { color: #ffd166; }
 .tvtop .tvlink { margin: 0; margin-inline-start: 2vw; }
 .win { text-align: center; padding: 40px 0 20px; }
 .win p { color: var(--dim); }
@@ -263,6 +265,8 @@ ui.busy = false; ui.msg = ''; ui.paused = false;
 const LS = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
 const SCOPE = 'user-read-currently-playing user-read-playback-state user-modify-playback-state';
+const TVSCOPE = 'streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state';   // what Spotify's in-page player asks for
+const TVNAME = 'שנתון · טלוויזיה';
 let clientId = LS.get('shnaton-client') || '';
 let tok = JSON.parse(LS.get('shnaton-token') || 'null');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -323,12 +327,13 @@ async function devLoad() {
     const j = await r.json();
     dev.list = (j.devices || []).filter((d) => d && d.id);
     const on = dev.list.find((d) => d.is_active);
-    ui.dev = on ? String(on.name || '') : '';
+    ui.dev = on ? String(on.name || '') : ''; ui.devId = on ? String(on.id || '') : '';
   } catch (e) { dev.msg = devErr(e); }
   dev.busy = false; render();
 }
 async function devPick(id) {
   dev.busy = true; dev.msg = ''; render();
+  tv.want = !!tv.spId && id === tv.spId; LS.set('shnaton-tvsp', tv.want ? '1' : null);   // choosing another device stops the automatic move to the TV
   let failed = '';
   try {
     const r = await api('/me/player', 'PUT', { device_ids: [id], play: true });
@@ -345,8 +350,8 @@ async function devNow() {
   try {
     const r = await api('/me/player');
     if (r.status !== 200) return;
-    const j = await r.json(), n = String((j && j.device && j.device.name) || '');
-    if (n !== (ui.dev || '')) { ui.dev = n; render(); }
+    const j = await r.json(), d = (j && j.device) || {}, n = String(d.name || ''), id = String(d.id || '');
+    if (n !== (ui.dev || '') || id !== (ui.devId || '')) { ui.dev = n; ui.devId = id; render(); }
   } catch (e) {}
 }
 const cleanTitle = (t) => t.replace(/\s+-\s+[^-]*(remaster|single version|album version|radio edit|mono|stereo)[^-]*$/i, '').replace(/\s*[([][^)\]]*remaster[^)\]]*[)\]]/gi, '').trim();
@@ -558,23 +563,87 @@ const PUBLIC = 'studiopaco.github.io/shnaton';
 const SILENCE = 'data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
 
 // ── on the phone: what the TV should show, sent each time the screen here changes ──
-let tv = { code: LS.get('shnaton-tv') || '', links: [], seen: 0, sound: false, own: false, sent: '', t: 0, shown: '', timer: 0 };
+let tv = { code: LS.get('shnaton-tv') || '', links: [], seen: 0, sound: false, own: false, sent: '', t: 0, shown: '', timer: 0,
+  sp: 'off', spId: '', spDone: '', ch: '', chs: {}, why: '', auth: null, want: LS.get('shnaton-tvsp') === '1' };
 const tvTopic = (code, kind) => 'shnaton-tv/' + code + '/' + kind;
 const tvOn = () => tv.links.length > 0 && Date.now() - tv.seen < 15000;
 const tvPlays = () => tvOn() && tv.sound && !tv.own;          // the TV plays the song, and the phone stays quiet
-const tvStatus = () => tv.links.length + '|' + tvOn() + '|' + tv.sound + '|' + tv.own;
-function tvCheck() { if (TVMODE) return; au.muted = tvPlays(); if (tvStatus() !== tv.shown) render(); }
+const tvStatus = () => [tv.links.length, tvOn(), tv.sound, tv.own, tv.sp, tv.spId, !!tv.auth, !!tv.ch].join('|');
+function tvCheck() { if (TVMODE) return; au.muted = tvPlays(); tvSpAuto(); if (tvStatus() !== tv.shown) render(); }
 function tvConnect() {
   tv.links.forEach((l) => l.close());
-  tv.links = []; tv.seen = 0; tv.sound = false; tv.sent = '';
+  tv.links = []; tv.seen = 0; tv.sound = false; tv.sent = ''; tv.sp = 'off'; tv.spId = ''; tv.ch = ''; tv.chs = {}; tv.why = '';
   if (!/^\d{4}$/.test(tv.code)) return;
   LS.set('shnaton-tv', tv.code);
   const code = tv.code;
   tv.links = BROKERS.map((u) => relay(u, [tvTopic(code, 'tv')], (topic, text) => {
     let m = null; try { m = JSON.parse(text); } catch (e) { return; }
-    tv.seen = Date.now(); tv.sound = !!(m && m.sound);
+    if (!m || typeof m !== 'object') return;
+    tv.seen = Date.now(); tv.sound = !!m.sound;
+    tv.sp = typeof m.sp === 'string' ? m.sp.slice(0, 12) : 'off';
+    tv.spId = tv.sp === 'ready' && typeof m.id === 'string' && /^[\w-]{8,128}$/.test(m.id) ? m.id : '';
+    tv.why = typeof m.why === 'string' ? m.why.slice(0, 80) : '';
+    tv.ch = typeof m.ch === 'string' && /^[\w-]{43}$/.test(m.ch) ? m.ch : '';
+    if (tv.ch) tv.chs[tv.ch] = Date.now();
+    if (tv.auth) { if (tv.sp === 'loading') tv.auth.seen = true; else if (tv.sp === 'ready' || tv.auth.seen) tv.auth = null; }   // the TV answered
     tvCheck();
-  }));
+  }, tvAuthSend));
+}
+
+// ── Spotify through the TV page itself ──
+// The TV keeps a secret and publishes only its fingerprint (PKCE). This phone asks Spotify to approve that fingerprint and
+// passes Spotify's answer to the TV. The answer is worth nothing without the secret, so nothing usable crosses the relays.
+const tvHere = () => !!tv.spId && ui.devId === tv.spId;        // Spotify is playing out of the TV page
+function tvAuthSend() {
+  if (!tv.auth) return;
+  if (Date.now() - tv.auth.t > 90000) { tv.auth = null; ui.tvMsg = 'הטלוויזיה לא ענתה. בודקים שהעמוד פתוח בה ומנסים שוב.'; render(); return; }
+  tv.links.forEach((l) => l.send(tvTopic(tv.code, 'auth'), tv.auth.msg, false));
+}
+function tvSpUrl() {
+  const now = Date.now(), live = Object.keys(tv.chs).filter((c) => now - tv.chs[c] < 20000);
+  ui.tvMsg = !SECURE ? 'חיבור לספוטיפיי אפשרי רק כשהמשחק פתוח בכתובת מאובטחת (https).'
+    : !/^[0-9a-f]{32}$/i.test(clientId) ? 'חסר ה־Client ID של ספוטיפיי. מתחברים קודם לספוטיפיי במסך הפתיחה.'
+    : !tvOn() ? 'הטלוויזיה לא מחוברת כרגע. בודקים שהעמוד פתוח בה.'
+    : !tv.ch ? 'הטלוויזיה צריכה להיפתח בכתובת המאובטחת: ' + PUBLIC + '/tv'
+    : live.length !== 1 ? 'מהטלוויזיה מגיעים נתונים סותרים. מחכים חצי דקה ומנסים שוב.' : '';
+  if (ui.tvMsg) return '';
+  return 'https://accounts.spotify.com/authorize?' + new URLSearchParams({ client_id: clientId, response_type: 'code', redirect_uri: REDIRECT, code_challenge_method: 'S256', code_challenge: tv.ch, scope: TVSCOPE, state: 'tv' + tv.code });
+}
+function tvSpLogin() {
+  const url = tvSpUrl();
+  if (!url) return render();
+  tv.want = true; LS.set('shnaton-tvsp', '1');
+  save();
+  location.href = url;
+}
+async function tvSpPlay(play) {
+  if (!tv.spId || !tok) return;
+  const id = tv.spId;
+  tv.want = true; LS.set('shnaton-tvsp', '1'); ui.tvMsg = ''; ui.tvBusy = true; render();
+  try {
+    let r = await api('/me/player', 'PUT', { device_ids: [id], play: !!play });
+    if (r.status === 404) { await wait(2000); r = await api('/me/player', 'PUT', { device_ids: [id], play: !!play }); }   // a device that has just appeared
+    if (r.status === 403) ui.tvMsg = 'ספוטיפיי סירב להעביר את הניגון. העברה דורשת חשבון פרימיום.';
+    else if (r.status === 404) ui.tvMsg = 'ספוטיפיי עוד לא רואה את הטלוויזיה. מחכים כמה שניות ולוחצים שוב.';
+    else if (!r.ok) ui.tvMsg = 'ההעברה לא הצליחה (' + r.status + ').';
+    else { if (play) ui.paused = false; await wait(1200); await devNow(); }
+  } catch (e) { ui.tvMsg = devErr(e); }
+  ui.tvBusy = false; render();
+}
+// once the TV is ready and the players asked for it, the music moves there by itself
+function tvSpAuto() {
+  if (tv.sp === 'ready' && tv.spId && tv.spId !== tv.spDone && tv.want && tok && S && S.mode === 'sp') { tv.spDone = tv.spId; tvSpPlay(false); }
+}
+// the one button people look for while a song plays: send Spotify's sound to the TV
+function tvSpCta() {
+  if (!tvOn() || !tok || tvHere()) return '';
+  const msg = ui.tvMsg ? `<p class="warn" style="margin-top:8px">${esc(ui.tvMsg)}</p>` : '';
+  const btn = (act) => `<button class="btn small" data-act="${act}" style="margin-top:12px" ${ui.tvBusy ? 'disabled' : ''}>🔊 לנגן דרך הטלוויזיה</button>`;
+  if (tv.auth || tv.sp === 'loading') return '<p class="hint">הטלוויזיה מתחברת לספוטיפיי…</p>' + msg;
+  if (tv.sp === 'ready') return btn('tv-sp-play') + msg;
+  if (tv.sp === 'init') return `<p class="hint">הדפדפן של הטלוויזיה לא מצליח לנגן את ספוטיפיי${tv.why ? ' (' + esc(tv.why) + ')' : ''}, ולכן המוזיקה נשארת במכשיר הנוכחי.</p>`;
+  if (tv.sp === 'account') return '<p class="hint">ספוטיפיי מנגן בתוך דפדפן רק לחשבון פרימיום.</p>';
+  return btn('tv-sp-login') + (tv.sp === 'auth' && tv.why ? `<p class="hint">הניסיון הקודם נכשל (${esc(tv.why)}).</p>` : '') + msg;
 }
 // the song on the turn is never sent before it is turned over: only the clip's address, which says nothing
 function tvState() {
@@ -589,7 +658,7 @@ function tvState() {
     chp: S.challenge ? S.challenge.p : null,
     card: rev && S.cur ? c3(S.cur) : null,
     res: rev ? { status: r.status, bought: !!r.bought, pos: !!r.pos, hit: yearHit() } : null,
-    winner: S.winner, sp: S.mode === 'sp', dev: S.mode === 'sp' ? ui.dev || '' : '', audio: clip ? { src: clip, playing: !au.paused } : null };
+    winner: S.winner, sp: S.mode === 'sp', dev: S.mode === 'sp' ? ui.dev || '' : '', here: S.mode === 'sp' && tvHere(), audio: clip ? { src: clip, playing: !au.paused } : null };
 }
 function tvPush() {
   if (TVMODE || !tv.links.length) return;
@@ -608,22 +677,25 @@ function tvOff() {
   old.forEach((l) => l.send(tvTopic(tv.code, 'state'), bye, true));
   setTimeout(() => old.forEach((l) => l.close()), 500);
   clearTimeout(tv.timer);
-  tv.links = []; tv.code = ''; tv.seen = 0; tv.sound = false; tv.own = false; au.muted = false;
+  tv.links = []; tv.code = ''; tv.seen = 0; tv.sound = false; tv.own = false; au.muted = false; tv.sp = 'off'; tv.spId = ''; tv.ch = ''; tv.auth = null;
   LS.set('shnaton-tv', null);
 }
-if (!TVMODE) setInterval(() => { tv.links.forEach((l) => l.kick()); tvCheck(); }, 5000);
+if (!TVMODE) setInterval(() => { tv.links.forEach((l) => l.kick()); tvAuthSend(); tvCheck(); }, 5000);
 
 const spMode = () => (S ? S.mode === 'sp' : !!tok);
 function viewTvBox() {
   const on = tvOn(), sp = spMode();
   if (tv.code && tv.links.length) {
     const line = !on ? `מחפש את הטלוויזיה עם הקוד <b class="num">${esc(tv.code)}</b>… בודקים שהעמוד פתוח בטלוויזיה ושהקוד שעל המסך זהה.`
-      : sp ? '✓ הטלוויזיה מחוברת ומציגה את המשחק. המוזיקה מגיעה מספוטיפיי ולא מהמשחק, ונשמעת במכשיר שספוטיפיי מנגן בו.'
+      : sp ? (tvHere() ? '✓ הטלוויזיה מחוברת, וספוטיפיי מתנגן דרכה.' : `✓ הטלוויזיה מחוברת ומציגה את המשחק. ספוטיפיי מתנגן כרגע ${ui.dev ? 'ב: ' + esc(ui.dev) : 'במכשיר אחר'}.`)
       : !tv.sound ? '✓ הטלוויזיה מחוברת. כדי לשמוע את השירים דרכה, לוחצים בשלט של הטלוויזיה על כפתור כלשהו.'
       : tv.own ? '✓ הטלוויזיה מחוברת. הצליל מתנגן בטלפון.' : '✓ הטלוויזיה מחוברת, והשירים מתנגנים דרכה.';
-    const more = on && sp ? '<button class="btn ghost small" data-act="devices">לנגן את ספוטיפיי בטלוויזיה</button>'
+    const cta = on && sp ? tvSpCta() : '';
+    const first = cta && tv.sp !== 'ready' && !tv.auth && tv.sp !== 'loading' && tv.sp !== 'init' && tv.sp !== 'account'
+      ? '<p class="how" style="margin-top:8px">בפעם הראשונה ספוטיפיי מבקש אישור כאן בטלפון. אחרי זה הטלוויזיה נשארת מחוברת, והמוזיקה יוצאת ממנה.</p>' : '';
+    const more = on && sp ? '<button class="btn ghost small" data-act="devices">מכשיר ניגון</button>'
       : on && tv.sound ? `<button class="btn ghost small" data-act="tv-own">${tv.own ? 'להעביר את הצליל לטלוויזיה' : 'להחזיר את הצליל לטלפון'}</button>` : '';
-    return `<div class="box"><h2>מסך טלוויזיה</h2><p class="${on ? 'okline' : 'how'}" style="margin-bottom:10px">${line}</p><div class="row">${more}<button class="btn ghost small" data-act="tv-off">ניתוק</button></div></div>`;
+    return `<div class="box"><h2>מסך טלוויזיה</h2><p class="${on ? 'okline' : 'how'}" style="margin-bottom:${cta ? 0 : 10}px">${line}</p>${cta}${first}<div class="row" style="margin-top:${cta ? 12 : 0}px">${more}<button class="btn ghost small" data-act="tv-off">ניתוק</button></div></div>`;
   }
   return `<div class="box"><h2>מסך טלוויזיה</h2><p class="how">רשות. פותחים בדפדפן של הטלוויזיה את <b dir="ltr">${PUBLIC}/tv</b> ומקלידים כאן את הקוד שמופיע על המסך. מספיק פעם אחת: מהפעם הבאה הטלפון והטלוויזיה מתחברים לבד.</p><div class="name" style="margin-top:10px"><input data-tvcode inputmode="numeric" maxlength="4" placeholder="קוד מהטלוויזיה" autocomplete="off" dir="ltr"><button class="lvl" data-act="tv-on">חיבור</button></div></div>`;
 }
@@ -633,7 +705,10 @@ let T = null, tvLast = 0, tvSound = false, tvLinks = [], tvSeen = '';
 let tvCode = LS.get('shnaton-tvcode') || '';
 const tvNum = (v) => (Number.isFinite(+v) ? +v : 0);
 const tvTxt = (v) => esc(String(v == null ? '' : v).slice(0, 90));      // what arrives is shown as text, never as markup
-function tvHello() { tvLinks.forEach((l) => l.send(tvTopic(tvCode, 'tv'), JSON.stringify({ sound: tvSound }), false)); }
+function tvHello() {
+  const m = JSON.stringify({ sound: tvSound, ch: tvCh, sp: tvSp, id: tvSpId, why: tvSpMsg.slice(0, 80) });
+  tvLinks.forEach((l) => l.send(tvTopic(tvCode, 'tv'), m, false));
+}
 function tvAudio(a) {
   if (!tvSound) return;
   const src = a && typeof a.src === 'string' && /^https:\/\/p\.scdn\.co\//.test(a.src) ? a.src : '';
@@ -643,6 +718,10 @@ function tvAudio(a) {
 }
 // A browser plays sound only after somebody touched the page. Any key on the remote counts, not only the button.
 function tvUnmute() {
+  if (tvPlayer) {          // Spotify's player has to be touched too, or a transfer arrives paused
+    try { const q = tvPlayer.activateElement(); if (q && q.catch) q.catch(() => {}); } catch (e) {}
+    if (tvResume) { tvResume = false; try { const q = tvPlayer.resume(); if (q && q.catch) q.catch(() => {}); } catch (e) {} }
+  }
   if (tvSound) return;
   tvSound = true; au.muted = false;
   try {
@@ -652,11 +731,84 @@ function tvUnmute() {
   } catch (e) {}
   fx.ok(); keepAwake(); tvHello(); tvAudio(T && T.audio); render();
 }
+
+// ── Spotify inside the TV page ──
+// The page becomes a Spotify device of its own (Spotify's Web Playback SDK), so the music comes out of the screen that shows
+// the game. The login happens on the phone: this page keeps a secret, shows the world only its fingerprint, and trades
+// the answer the phone brings back, together with the secret, for its own key to Spotify.
+let tvTok = null;
+try { tvTok = JSON.parse(LS.get('shnaton-tvtoken') || 'null'); } catch (e) {}
+let tvCh = '', tvSp = tvTok ? 'loading' : 'off', tvSpId = '', tvSpMsg = '', tvPlayer = null, tvResume = false;
+const tvCodes = [];
+async function tvChallenge() {
+  if (!SECURE) return;
+  let v = LS.get('shnaton-tvverifier');
+  if (!v) { v = b64(crypto.getRandomValues(new Uint8Array(48))); LS.set('shnaton-tvverifier', v); }
+  tvCh = b64(new Uint8Array(await crypto.subtle.digest('SHA-256', utf8.encode(v))));
+  tvHello();
+}
+async function tvGrant(params, client) {
+  const r = await fetch('https://accounts.spotify.com/api/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: client, ...params }) });
+  if (!r.ok) { let why = {}; try { why = await r.json(); } catch (e) {} throw new Error(why.error_description || why.error || String(r.status)); }
+  const j = await r.json();
+  tvTok = { a: j.access_token, r: j.refresh_token || (tvTok && tvTok.r), x: Date.now() + j.expires_in * 1000 - 60000, c: client };
+  LS.set('shnaton-tvtoken', JSON.stringify(tvTok));
+}
+async function tvAccess() {
+  if (!tvTok) throw new Error('no login');
+  if (Date.now() > tvTok.x) await tvGrant({ grant_type: 'refresh_token', refresh_token: tvTok.r }, tvTok.c);
+  return tvTok.a;
+}
+function tvSpSet(state, msg) { tvSp = state; tvSpMsg = String(msg || ''); if (state !== 'ready') tvSpId = ''; tvHello(); render(); }
+function tvSpDrop(msg) {          // Spotify refused the key: forget it, so the phone offers to connect again
+  if (tvPlayer) { try { tvPlayer.disconnect(); } catch (e) {} tvPlayer = null; }
+  tvTok = null; LS.set('shnaton-tvtoken', null); tvSpSet('auth', msg);
+}
+function tvPlayerStart() {
+  if (!tvTok) return;
+  if (tvPlayer) { try { tvPlayer.disconnect(); } catch (e) {} tvPlayer = null; }
+  tvSpSet('loading');
+  const go = () => {
+    let was = false;
+    const p = tvPlayer = new Spotify.Player({ name: TVNAME, volume: 1, getOAuthToken: (cb) => { tvAccess().then(cb, (e) => { if (tvPlayer === p) tvSpDrop(e.message); }); } });
+    const mine = (fn) => (x) => { if (tvPlayer === p) fn(x || {}); };
+    p.addListener('ready', mine((d) => { was = true; tvSpId = String(d.device_id || ''); tvSpSet('ready'); }));
+    p.addListener('not_ready', mine(() => tvSpSet('loading')));
+    p.addListener('initialization_error', mine((e) => tvSpSet('init', e.message)));
+    p.addListener('account_error', mine((e) => tvSpSet('account', e.message)));
+    p.addListener('authentication_error', mine((e) => tvSpDrop(e.message)));
+    p.addListener('autoplay_failed', mine(() => { tvResume = true; tvSound = false; tvHello(); render(); }));
+    Promise.resolve(p.connect()).then(mine((ok) => { if (ok === false && tvSp === 'loading') tvSpSet('init', 'connect'); }), mine((e) => tvSpSet('init', e.message)));
+    if (tvSound) { try { const q = p.activateElement(); if (q && q.catch) q.catch(() => {}); } catch (e) {} }
+    setTimeout(mine(() => { if (!was && tvSp === 'loading') tvSpSet('init', 'אין תשובה מספוטיפיי'); }), 30000);
+  };
+  if (window.Spotify && window.Spotify.Player) return go();
+  window.onSpotifyWebPlaybackSDKReady = go;
+  if (!$('script[data-spsdk]')) {
+    const sc = document.createElement('script');
+    sc.src = 'https://sdk.scdn.co/spotify-player.js'; sc.dataset.spsdk = '1';
+    sc.onerror = () => tvSpSet('init', 'הנגן של ספוטיפיי לא נטען');
+    document.head.appendChild(sc);
+  }
+}
+// the phone brings Spotify's answer; with the secret kept here it becomes this TV's own login
+async function tvLogin(m) {
+  if (!m || typeof m !== 'object' || typeof m.code !== 'string' || !/^[0-9a-f]{32}$/i.test(m.client) || typeof m.redirect !== 'string') return;
+  if (tvSp === 'ready' || tvSp === 'loading' || tvCodes.includes(m.code)) return;
+  tvCodes.push(m.code);
+  tvSpSet('loading');
+  try {
+    await tvGrant({ grant_type: 'authorization_code', code: m.code, redirect_uri: m.redirect, code_verifier: LS.get('shnaton-tvverifier') || '' }, m.client);
+  } catch (e) { tvSpSet('auth', e.message); return; }
+  LS.set('shnaton-tvverifier', null); tvCh = ''; tvChallenge();          // a secret is used once
+  tvPlayerStart();
+}
 function tvStart() {
   if (!/^\d{4}$/.test(tvCode)) { tvCode = String(1000 + Math.floor(Math.random() * 9000)); LS.set('shnaton-tvcode', tvCode); }
   document.body.classList.add('tvmode');
-  tvLinks = BROKERS.map((u) => relay(u, [tvTopic(tvCode, 'state')], (topic, text) => {
+  tvLinks = BROKERS.map((u) => relay(u, [tvTopic(tvCode, 'state'), tvTopic(tvCode, 'auth')], (topic, text) => {
     let m = null; try { m = JSON.parse(text); } catch (e) { return; }
+    if (topic.slice(-5) === '/auth') { tvLogin(m); return; }
     if (!m || typeof m.t !== 'number' || m.t <= tvLast || !m.s || typeof m.s !== 'object') return;
     tvLast = m.t; T = m.s;
     const res = T.res && typeof T.res === 'object' ? T.res : {}, key = T.phase + '|' + res.status + '|' + T.turn;
@@ -670,7 +822,7 @@ function tvStart() {
   setInterval(() => { tvLinks.forEach((l) => l.kick()); tvHello(); }, 4000);
   document.addEventListener('keydown', tvUnmute);
   document.addEventListener('pointerdown', tvUnmute);
-  keepAwake();
+  keepAwake(); tvChallenge(); if (tvTok) tvPlayerStart();
   // some TV browsers let sound start by itself: then nobody has to press anything
   try {
     au.src = SILENCE;
@@ -684,8 +836,19 @@ document.addEventListener('visibilitychange', tvKick);
 if (window.addEventListener) window.addEventListener('online', tvKick);
 function viewTV() {
   const linked = tvLinks.some((l) => l.isAlive());
-  const sound = T && T.sp ? `<span class="tvnote">המוזיקה מתנגנת מספוטיפיי${T.dev ? ' · ' + tvTxt(T.dev) : ''}</span>`
-    : tvSound ? '<span class="tvnote">השירים מתנגנים כאן</span>' : '<button class="tvbtn" data-act="tv-sound" autofocus>הפעלת צליל: לוחצים על כפתור כלשהו בשלט</button>';
+  const note = (cls, text) => `<span class="tvnote ${cls}">${text}</span>`;
+  const press = '<button class="tvbtn" data-act="tv-sound" autofocus>הפעלת צליל: לוחצים על כפתור כלשהו בשלט</button>';
+  const inGame = T && Array.isArray(T.players) && T.players.length;
+  const spNote = () => (tvSp === 'ready' && !tvSound ? press
+    : tvSp === 'ready' && T && T.here ? note('', 'ספוטיפיי מתנגן כאן')
+    : tvSp === 'ready' ? note('', 'ספוטיפיי מוכן כאן. בטלפון: "לנגן דרך הטלוויזיה"')
+    : tvSp === 'loading' ? note('off', 'מתחבר לספוטיפיי…')
+    : tvSp === 'init' ? note('bad', 'הדפדפן הזה לא מצליח לנגן את ספוטיפיי. המוזיקה נשארת בטלפון.')
+    : tvSp === 'account' ? note('bad', 'ספוטיפיי מנגן כאן רק לחשבון פרימיום')
+    : tvSp === 'auth' ? note('bad', 'החיבור לספוטיפיי נכשל. מחברים שוב מהטלפון.')
+    : note('off', `המוזיקה מתנגנת ${T && T.dev ? 'ב: ' + tvTxt(T.dev) : 'מספוטיפיי'}. כדי לשמוע כאן, בטלפון: "לנגן דרך הטלוויזיה"`));
+  const sound = (inGame ? T.sp : tvSp !== 'off') ? spNote()
+    : tvSound ? note('', 'השירים מתנגנים כאן') : press;
   if (!T || !Array.isArray(T.players) || !T.players.length) {
     return `<div class="tv tvwait"><h1>שנת<span>ו</span>ן</h1>
 <p>בטלפון פותחים את <b dir="ltr">${PUBLIC}</b>, ובמסגרת "מסך טלוויזיה" מקלידים את הקוד</p>
@@ -1071,7 +1234,7 @@ function viewListen() {
   const c = S.challenge ? S.players[S.challenge.p] : null, CL = c ? lvl(c) : 'o';
   const player = sp
     ? (ui.busy ? '<p class="hint">בודק מה מתנגן…</p>'
-      : s ? `<p class="live">השיר מתנגן בספוטיפיי</p>${ui.dev ? `<p class="hint" style="margin-top:0">מתנגן ב: <b dir="auto">${esc(ui.dev)}</b></p>` : ''}<p class="hint">מקשיבים ובוחרים מקום בציר. השם נחשף רק כשהופכים.</p><div class="acts"><button data-act="pp">${ui.paused ? 'המשך ניגון' : 'עצירה'}</button><button data-act="sync">סנכרון</button><button data-act="devices">מכשיר ניגון</button></div>`
+      : s ? `<p class="live">השיר מתנגן בספוטיפיי</p>${ui.dev ? `<p class="hint" style="margin-top:0">מתנגן ב: <b dir="auto">${esc(ui.dev)}</b></p>` : ''}<p class="hint">מקשיבים ובוחרים מקום בציר. השם נחשף רק כשהופכים.</p>${tvSpCta()}<div class="acts"><button data-act="pp">${ui.paused ? 'המשך ניגון' : 'עצירה'}</button><button data-act="sync">סנכרון</button><button data-act="devices">מכשיר ניגון</button></div>`
       : `<p class="warn">${ui.msg || 'לוחצים סנכרון כדי לבדוק מה מתנגן.'}</p><button class="btn small" data-act="sync">סנכרון</button>`)
     : clip
     ? `<button class="play ${au.paused ? '' : 'on'}" data-act="play" aria-label="נגן">${au.paused ? '▶' : '❚❚'}</button><div class="bar"><div id="prog"></div></div><p class="hint">קטע של חצי דקה מהשיר, חוזר על עצמו עד התור הבא.</p>`
@@ -1245,6 +1408,8 @@ app.addEventListener('click', (e) => {
     case 'tv-mode': LS.set('shnaton-tvmode', '1'); location.search = '?tv'; return;
     case 'tv-exit': LS.set('shnaton-tvmode', '0'); location.href = REDIRECT; return;
     case 'tv-sound': tvUnmute(); return;
+    case 'tv-sp-login': tvSpLogin(); return;
+    case 'tv-sp-play': tvSpPlay(true); return;
 
     case 'bonus-yes': S.bonus = true; break;
     case 'bonus-no': S.bonus = false; break;
@@ -1294,18 +1459,25 @@ au.addEventListener('error', () => { if (au.getAttribute('src')) { clipErrors++;
 if (TVMODE) { S = null; tvStart(); } else if (tv.code) tvConnect();
 if (S && (S.phase === 'listen' || S.phase === 'ready') && S.mode !== 'sp') loadClip();
 render();
-const qs = new URLSearchParams(location.search), code = qs.get('code');
+const qs = new URLSearchParams(location.search), code = qs.get('code'), state = qs.get('state') || '';
+const forTv = /^tv\d{4}$/.test(state);          // this approval was asked for the TV: Spotify's answer goes there, not to this phone
 if (qs.get('error')) {
   history.replaceState(null, '', REDIRECT);
-  ui.spMsg = 'ספוטיפיי לא אישר את החיבור (' + qs.get('error') + ').';
+  if (forTv) ui.tvMsg = 'ספוטיפיי לא אישר את החיבור של הטלוויזיה (' + qs.get('error') + ').';
+  else ui.spMsg = 'ספוטיפיי לא אישר את החיבור (' + qs.get('error') + ').';
   render();
 }
-if (code) {
+if (code && forTv) {
+  history.replaceState(null, '', REDIRECT);
+  if (!TVMODE && state.slice(2) === tv.code) { tv.want = true; LS.set('shnaton-tvsp', '1'); tv.auth = { msg: JSON.stringify({ code, client: clientId, redirect: REDIRECT }), t: Date.now(), seen: false }; tvAuthSend(); }
+  render();
+} else if (code) {
   history.replaceState(null, '', REDIRECT);
   token({ grant_type: 'authorization_code', code, redirect_uri: REDIRECT, code_verifier: LS.get('shnaton-verifier') || '' })
     .then(() => { ui.spMsg = ''; }, () => { ui.spMsg = 'ההתחברות נכשלה (' + (authError || 'אין תשובה') + '). בודקים שה־Redirect URI באפליקציה בספוטיפיי זהה בדיוק לכתובת שמופיעה כאן.'; })
     .then(render);
 }
+if (!TVMODE && tok && S && S.mode === 'sp') devNow();
 </script>
 </body>
 </html>
