@@ -53,7 +53,7 @@ h1, h2, p { margin: 0; }
 /* game */
 .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
 .top b { font-weight: 900; font-size: 20px; }
-.top button { background: none; border: 0; color: var(--dim); font-size: 14px; padding: 8px 0; text-decoration: underline; }
+.top button { background: var(--panel); border: 1.5px solid var(--line); border-radius: 12px; color: var(--text); font-size: 15px; font-weight: 700; min-height: 44px; padding: 0 14px; white-space: nowrap; }
 .scores { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin: 0 -16px 14px; padding-inline: 16px; scrollbar-width: none; }
 .chip { font: inherit; color: inherit; text-align: start; cursor: pointer; flex: none; padding: 8px 12px; border-radius: 14px; background: var(--panel); border: 1.5px solid transparent; min-width: 84px; }
 .chip.on { border-color: var(--hot); }
@@ -73,7 +73,7 @@ h1, h2, p { margin: 0; }
 .hint { font-size: 13.5px; color: var(--dim); margin-top: 8px; }
 .deckcard .btn { margin-top: 4px; }
 .acts { display: flex; gap: 8px; margin-top: 14px; }
-.acts button { flex: 1; min-height: 42px; border-radius: 12px; border: 1.5px solid var(--line); background: transparent; color: var(--text); font-size: 14px; font-weight: 500; }
+.acts button { flex: 1; min-height: 48px; border-radius: 12px; border: 1.5px solid var(--line); background: transparent; color: var(--text); font-size: 15px; font-weight: 700; }
 .acts button:disabled { opacity: .35; }
 .acts button.on { border-color: #ffd166; color: #ffd166; background: rgba(255,209,102,.12); font-weight: 700; }
 .coin { color: #ffd166; }
@@ -169,7 +169,7 @@ h1, h2, p { margin: 0; }
 .yearin input:focus, .fixrow input:focus { outline: none; border-color: var(--hot); }
 .fixrow { display: flex; gap: 8px; align-items: center; }
 .fixrow .btn { flex: 1; margin-top: 0; }
-.linkbtn { display: block; margin: 8px auto 0; background: none; border: 0; color: var(--dim); font-size: 14px; text-decoration: underline; padding: 8px; }
+.linkbtn { display: block; width: 100%; margin: 10px 0 0; min-height: 46px; padding: 8px 12px; background: none; border: 1.5px dashed var(--line); border-radius: 12px; color: var(--text); font-size: 15px; font-weight: 500; }
 textarea.fixes { display: block; width: 100%; border-radius: 10px; border: 1.5px solid var(--line); background: var(--bg); color: var(--text); font: 12px/1.5 monospace; padding: 8px 10px; margin: 8px 0 10px; resize: none; white-space: pre; overflow: auto; }
 .yearhit { text-align: center; color: #ffd166; font-weight: 900; font-size: 18px; margin: 12px 0 0; }
 /* the TV: a second screen the phone drives. Sizes are in vh so it reads from the sofa on any set. */
@@ -219,6 +219,22 @@ body.tvmode #app { max-width: none; padding: 0; min-height: 100vh; }
 .tvtop .tvbtn { margin-top: 0; font-size: 2.4vh; padding: 1vh 1.6vw; }
 .tvlink { margin-top: 2.5vh; background: none; border: 0; color: var(--dim); font: inherit; font-size: 2.2vh; text-decoration: underline; }
 @media (orientation: portrait) { .tvmain { flex-direction: column; } .tvstage { flex: 0 0 auto; } }
+.top span { display: flex; align-items: center; gap: 8px; }
+.top button.main { border-color: var(--text); }
+.tvdot { font-style: normal; font-size: 12px; font-weight: 700; color: var(--dim); border: 1.5px solid var(--line); border-radius: 10px; padding: 3px 8px; margin-inline-start: 8px; vertical-align: middle; white-space: nowrap; }
+.tvdot.on { color: var(--ok); border-color: var(--ok); }
+.btn.danger { border-color: var(--bad); color: var(--bad); }
+.menu > .btn { margin-top: 8px; }
+.menu > .hint { margin: 6px 2px 4px; }
+.devs button { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 10px; min-height: 60px; margin-top: 8px; padding: 8px 14px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--panel); color: var(--text); font-size: 17px; font-weight: 700; text-align: start; }
+.devs button span { min-width: 0; overflow-wrap: anywhere; }
+.devs button small { display: block; font-weight: 400; font-size: 13px; color: var(--dim); }
+.devs button em { font-style: normal; font-size: 13px; font-weight: 700; flex: none; color: var(--dim); }
+.devs button.on { border-color: var(--ok); }
+.devs button.on em { color: var(--ok); }
+.devs button:disabled { opacity: .5; }
+.tvwait p b { color: var(--text); font-weight: 700; }
+.tvtop .tvlink { margin: 0; margin-inline-start: 2vw; }
 .win { text-align: center; padding: 40px 0 20px; }
 .win p { color: var(--dim); }
 .win h1 { font-size: 54px; font-weight: 900; line-height: 1.05; margin: 6px 0 4px; color: var(--hot); overflow-wrap: anywhere; }
@@ -280,10 +296,10 @@ async function token(params) {
   tok = { a: j.access_token, r: j.refresh_token || (tok && tok.r), x: Date.now() + j.expires_in * 1000 - 60000 };
   LS.set('shnaton-token', JSON.stringify(tok));
 }
-async function api(path, method) {
+async function api(path, method, body) {
   if (!tok) throw new Error('auth');
   if (Date.now() > tok.x) await token({ grant_type: 'refresh_token', refresh_token: tok.r });
-  const r = await fetch('https://api.spotify.com/v1' + path, { method: method || 'GET', headers: { authorization: 'Bearer ' + tok.a } });
+  const r = await fetch('https://api.spotify.com/v1' + path, { method: method || 'GET', headers: body ? { authorization: 'Bearer ' + tok.a, 'content-type': 'application/json' } : { authorization: 'Bearer ' + tok.a }, body: body ? JSON.stringify(body) : undefined });
   if (r.status === 401) { tok = null; LS.set('shnaton-token', null); throw new Error('auth'); }
   return r;
 }
@@ -294,6 +310,44 @@ async function nowPlaying() {
   const j = await r.json(), it = j.item;
   if (!it || it.type !== 'track') return null;
   return { id: it.id, t: it.name, a: it.artists.map((a) => a.name).join(', '), y: Number(((it.album && it.album.release_date) || '').slice(0, 4)) || 0 };
+}
+// Where Spotify plays. In Spotify mode the game does not carry the music: Spotify's own app does, on the device chosen here.
+let dev = { list: null, busy: false, msg: '' };
+const devErr = (e) => (e.message === 'auth' ? 'החיבור לספוטיפיי פג. מתחברים שוב במסך הפתיחה.' : 'ספוטיפיי לא עונה (' + e.message + ').');
+async function devLoad() {
+  dev.busy = true; dev.msg = ''; render();
+  try {
+    const r = await api('/me/player/devices');
+    if (r.status === 403) throw new Error('אין הרשאה לרשימת המכשירים: מתנתקים מספוטיפיי במסך הפתיחה ומתחברים שוב');
+    if (!r.ok) throw new Error(String(r.status));
+    const j = await r.json();
+    dev.list = (j.devices || []).filter((d) => d && d.id);
+    const on = dev.list.find((d) => d.is_active);
+    ui.dev = on ? String(on.name || '') : '';
+  } catch (e) { dev.msg = devErr(e); }
+  dev.busy = false; render();
+}
+async function devPick(id) {
+  dev.busy = true; dev.msg = ''; render();
+  let failed = '';
+  try {
+    const r = await api('/me/player', 'PUT', { device_ids: [id], play: true });
+    if (r.status === 403) failed = 'ספוטיפיי סירב להעביר את הניגון. העברה מתוך המשחק דורשת חשבון פרימיום. אפשר להעביר מתוך אפליקציית ספוטיפיי, בסמל המכשירים שבמסך הניגון.';
+    else if (r.status === 404) failed = 'המכשיר כבר לא זמין. פותחים בו את ספוטיפיי ומרעננים את הרשימה.';
+    else if (!r.ok) failed = 'ההעברה לא הצליחה (' + r.status + ').';
+    else { ui.paused = false; await wait(1500); }
+  } catch (e) { failed = devErr(e); }
+  await devLoad();
+  if (failed) { dev.msg = failed; render(); }
+}
+// the name of the device that is playing, for the listening screen and the TV. A miss here changes nothing.
+async function devNow() {
+  try {
+    const r = await api('/me/player');
+    if (r.status !== 200) return;
+    const j = await r.json(), n = String((j && j.device && j.device.name) || '');
+    if (n !== (ui.dev || '')) { ui.dev = n; render(); }
+  } catch (e) {}
 }
 const cleanTitle = (t) => t.replace(/\s+-\s+[^-]*(remaster|single version|album version|radio edit|mono|stereo)[^-]*$/i, '').replace(/\s*[([][^)\]]*remaster[^)\]]*[)\]]/gi, '').trim();
 const songKey = (t, a) => (cleanTitle(t) + '|' + a.split(', ')[0]).toLowerCase();
@@ -320,6 +374,7 @@ async function bind(skip) {
     ui.msg = e.message === 'auth' ? 'החיבור לספוטיפיי פג. מסיימים את המשחק ומתחברים שוב במסך הפתיחה.' : 'ספוטיפיי לא עונה (' + e.message + '). מנסים סנכרון.';
   }
   if (S.cur && ui.buy) { buy(); reveal(); }
+  if (S.cur) devNow();
   ui.buy = false; ui.busy = false; render();
 }                // remote audio does not load everywhere; after two misses stop trying
 
@@ -439,9 +494,9 @@ const mpack = (type, body) => {
 };
 // one connection: subscribes to `topics`, calls onMsg(topic, text), resends its retained messages after a reconnect
 function relay(url, topics, onMsg, onChange) {
-  let ws = null, alive = false, ping = 0, buf = new Uint8Array(0), closed = false, wait = 1000;
+  let ws = null, alive = false, ping = 0, timer = 0, buf = new Uint8Array(0), closed = false, wait = 1000, heard = 0, born = 0;
   const kept = {};
-  const again = () => { if (!closed) setTimeout(open, wait = Math.min(wait * 2, 15000)); };
+  const again = () => { if (closed) return; clearTimeout(timer); timer = setTimeout(open, wait = Math.min(wait * 2, 15000)); };
   const send = (topic, text, retain) => {
     if (retain) kept[topic] = text;
     if (!alive) return;
@@ -455,6 +510,7 @@ function relay(url, topics, onMsg, onChange) {
       if (buf.length < i + len) return;
       const head = buf[0], body = buf.slice(i, i + len);
       buf = buf.slice(i + len);
+      heard = Date.now();
       if (head >> 4 === 2) {                    // connected
         if (body[1] !== 0) { try { ws.close(); } catch (e) {} return; }
         alive = true; wait = 1000;
@@ -471,18 +527,33 @@ function relay(url, topics, onMsg, onChange) {
   };
   function open() {
     if (closed) return;
-    try { ws = new WebSocket(url, 'mqtt'); } catch (e) { return again(); }
-    ws.binaryType = 'arraybuffer';
-    buf = new Uint8Array(0);
-    ws.onopen = () => ws.send(mpack(0x10, [...mstr('MQTT'), 4, 2, 0, 45, ...mstr('shn' + Math.random().toString(36).slice(2, 12))]));
-    ws.onmessage = (e) => { const add = new Uint8Array(e.data), all = new Uint8Array(buf.length + add.length); all.set(buf); all.set(add, buf.length); buf = all; read(); };
-    ws.onclose = () => { const was = alive; alive = false; clearInterval(ping); if (was && onChange) onChange(); again(); };
-    ws.onerror = () => { try { ws.close(); } catch (e) {} };
+    clearTimeout(timer);
+    let sock;
+    try { sock = new WebSocket(url, 'mqtt'); } catch (e) { return again(); }
+    ws = sock; born = Date.now(); sock.binaryType = 'arraybuffer'; buf = new Uint8Array(0);
+    // a socket that was replaced (see kick) must not touch the connection that replaced it
+    sock.onopen = () => { if (sock === ws) sock.send(mpack(0x10, [...mstr('MQTT'), 4, 2, 0, 45, ...mstr('shn' + Math.random().toString(36).slice(2, 12))])); };
+    sock.onmessage = (e) => { if (sock !== ws) return; const add = new Uint8Array(e.data), all = new Uint8Array(buf.length + add.length); all.set(buf); all.set(add, buf.length); buf = all; read(); };
+    sock.onclose = () => { if (sock !== ws) return; const was = alive; alive = false; clearInterval(ping); if (was && onChange) onChange(); again(); };
+    sock.onerror = () => { try { sock.close(); } catch (e) {} };
   }
+  // called every few seconds and when the device wakes: replaces a socket that has been silent too long, and does not wait for the slow retry
+  const kick = () => {
+    if (closed || (alive ? Date.now() - heard < 45000 : Date.now() - born < 8000)) return;
+    const old = ws, was = alive;
+    ws = null; alive = false; wait = 500; clearInterval(ping);
+    try { if (old) old.close(); } catch (e) {}
+    if (was && onChange) onChange();
+    open();
+  };
   open();
-  return { send, close: () => { closed = true; clearInterval(ping); try { ws.close(); } catch (e) {} }, isAlive: () => alive };
+  return { send, kick, close: () => { closed = true; clearInterval(ping); clearTimeout(timer); try { ws.close(); } catch (e) {} }, isAlive: () => alive };
 }
-const TVMODE = new URLSearchParams(location.search).has('tv');
+// A TV stays a TV: the choice is remembered, and a browser that says it is a TV starts as one.
+const TVUA = /smart-?tv|tizen|web0s|webos|netcast|hbbtv|viera|bravia|google ?tv|android ?tv|\baft[a-z0-9]{1,6}\b|crkey|roku|appletv|philipstv|nettv/i.test(navigator.userAgent || '');
+const tvPref = LS.get('shnaton-tvmode');
+const TVMODE = new URLSearchParams(location.search).has('tv') || tvPref === '1' || (tvPref == null && TVUA);
+if (TVMODE && tvPref !== '1') LS.set('shnaton-tvmode', '1');
 const PUBLIC = 'studiopaco.github.io/shnaton';
 const SILENCE = 'data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
 
@@ -518,7 +589,7 @@ function tvState() {
     chp: S.challenge ? S.challenge.p : null,
     card: rev && S.cur ? c3(S.cur) : null,
     res: rev ? { status: r.status, bought: !!r.bought, pos: !!r.pos, hit: yearHit() } : null,
-    winner: S.winner, audio: clip ? { src: clip, playing: !au.paused } : null };
+    winner: S.winner, sp: S.mode === 'sp', dev: S.mode === 'sp' ? ui.dev || '' : '', audio: clip ? { src: clip, playing: !au.paused } : null };
 }
 function tvPush() {
   if (TVMODE || !tv.links.length) return;
@@ -540,17 +611,21 @@ function tvOff() {
   tv.links = []; tv.code = ''; tv.seen = 0; tv.sound = false; tv.own = false; au.muted = false;
   LS.set('shnaton-tv', null);
 }
-if (!TVMODE) setInterval(tvCheck, 5000);
+if (!TVMODE) setInterval(() => { tv.links.forEach((l) => l.kick()); tvCheck(); }, 5000);
 
+const spMode = () => (S ? S.mode === 'sp' : !!tok);
 function viewTvBox() {
-  const on = tvOn();
+  const on = tvOn(), sp = spMode();
   if (tv.code && tv.links.length) {
-    const line = !on ? `מחפש את הטלוויזיה עם הקוד <b class="num">${esc(tv.code)}</b>…`
-      : !tv.sound ? '✓ הטלוויזיה מחוברת. כדי לשמוע את השירים דרכה, לוחצים בטלוויזיה על "הפעלת צליל".'
+    const line = !on ? `מחפש את הטלוויזיה עם הקוד <b class="num">${esc(tv.code)}</b>… בודקים שהעמוד פתוח בטלוויזיה ושהקוד שעל המסך זהה.`
+      : sp ? '✓ הטלוויזיה מחוברת ומציגה את המשחק. המוזיקה מגיעה מספוטיפיי ולא מהמשחק, ונשמעת במכשיר שספוטיפיי מנגן בו.'
+      : !tv.sound ? '✓ הטלוויזיה מחוברת. כדי לשמוע את השירים דרכה, לוחצים בשלט של הטלוויזיה על כפתור כלשהו.'
       : tv.own ? '✓ הטלוויזיה מחוברת. הצליל מתנגן בטלפון.' : '✓ הטלוויזיה מחוברת, והשירים מתנגנים דרכה.';
-    return `<div class="box"><h2>מסך טלוויזיה</h2><p class="${on ? 'okline' : 'how'}" style="margin-bottom:10px">${line}</p><div class="row">${on && tv.sound ? `<button class="btn ghost small" data-act="tv-own">${tv.own ? 'להעביר את הצליל לטלוויזיה' : 'להחזיר את הצליל לטלפון'}</button>` : ''}<button class="btn ghost small" data-act="tv-off">ניתוק</button></div></div>`;
+    const more = on && sp ? '<button class="btn ghost small" data-act="devices">לנגן את ספוטיפיי בטלוויזיה</button>'
+      : on && tv.sound ? `<button class="btn ghost small" data-act="tv-own">${tv.own ? 'להעביר את הצליל לטלוויזיה' : 'להחזיר את הצליל לטלפון'}</button>` : '';
+    return `<div class="box"><h2>מסך טלוויזיה</h2><p class="${on ? 'okline' : 'how'}" style="margin-bottom:10px">${line}</p><div class="row">${more}<button class="btn ghost small" data-act="tv-off">ניתוק</button></div></div>`;
   }
-  return `<div class="box"><h2>מסך טלוויזיה</h2><p class="how">רשות. פותחים בדפדפן של הטלוויזיה את <b dir="ltr">${PUBLIC}</b>, לוחצים שם בתחתית העמוד "המכשיר הזה הוא מסך הטלוויזיה", ומקלידים כאן את הקוד שמופיע.</p><div class="name" style="margin-top:10px"><input data-tvcode inputmode="numeric" maxlength="4" placeholder="קוד מהטלוויזיה" autocomplete="off" dir="ltr"><button class="lvl" data-act="tv-on">חיבור</button></div></div>`;
+  return `<div class="box"><h2>מסך טלוויזיה</h2><p class="how">רשות. פותחים בדפדפן של הטלוויזיה את <b dir="ltr">${PUBLIC}/tv</b> ומקלידים כאן את הקוד שמופיע על המסך. מספיק פעם אחת: מהפעם הבאה הטלפון והטלוויזיה מתחברים לבד.</p><div class="name" style="margin-top:10px"><input data-tvcode inputmode="numeric" maxlength="4" placeholder="קוד מהטלוויזיה" autocomplete="off" dir="ltr"><button class="lvl" data-act="tv-on">חיבור</button></div></div>`;
 }
 
 // ── on the TV: show what the phone sends ──
@@ -565,6 +640,17 @@ function tvAudio(a) {
   if (!src) { au.pause(); return; }
   if (au.getAttribute('src') !== src) { au.src = src; au.load(); }
   if (a.playing) { const p = au.play(); if (p && p.catch) p.catch(() => {}); } else au.pause();
+}
+// A browser plays sound only after somebody touched the page. Any key on the remote counts, not only the button.
+function tvUnmute() {
+  if (tvSound) return;
+  tvSound = true; au.muted = false;
+  try {
+    au.src = SILENCE;
+    const p = au.play();
+    if (p && p.catch) p.catch((e) => { if (e && e.name === 'NotAllowedError') { tvSound = false; tvHello(); render(); } });
+  } catch (e) {}
+  fx.ok(); keepAwake(); tvHello(); tvAudio(T && T.audio); render();
 }
 function tvStart() {
   if (!/^\d{4}$/.test(tvCode)) { tvCode = String(1000 + Math.floor(Math.random() * 9000)); LS.set('shnaton-tvcode', tvCode); }
@@ -581,16 +667,30 @@ function tvStart() {
     }
     tvAudio(T.audio); render();
   }, () => { tvHello(); render(); }));
-  setInterval(tvHello, 4000);
+  setInterval(() => { tvLinks.forEach((l) => l.kick()); tvHello(); }, 4000);
+  document.addEventListener('keydown', tvUnmute);
+  document.addEventListener('pointerdown', tvUnmute);
+  keepAwake();
+  // some TV browsers let sound start by itself: then nobody has to press anything
+  try {
+    au.src = SILENCE;
+    const p = au.play();
+    if (p && p.then) p.then(() => { if (!tvSound) { tvSound = true; tvHello(); tvAudio(T && T.audio); render(); } }, () => {});
+  } catch (e) {}
 }
+// back from sleep or from another app: reconnect at once, on the phone and on the TV
+const tvKick = () => { if (document.visibilityState !== 'hidden') [...tv.links, ...tvLinks].forEach((l) => l.kick()); };
+document.addEventListener('visibilitychange', tvKick);
+if (window.addEventListener) window.addEventListener('online', tvKick);
 function viewTV() {
   const linked = tvLinks.some((l) => l.isAlive());
-  const sound = tvSound ? '<span class="tvnote">השירים מתנגנים כאן</span>' : '<button class="tvbtn" data-act="tv-sound" autofocus>הפעלת צליל בטלוויזיה</button>';
+  const sound = T && T.sp ? `<span class="tvnote">המוזיקה מתנגנת מספוטיפיי${T.dev ? ' · ' + tvTxt(T.dev) : ''}</span>`
+    : tvSound ? '<span class="tvnote">השירים מתנגנים כאן</span>' : '<button class="tvbtn" data-act="tv-sound" autofocus>הפעלת צליל: לוחצים על כפתור כלשהו בשלט</button>';
   if (!T || !Array.isArray(T.players) || !T.players.length) {
     return `<div class="tv tvwait"><h1>שנת<span>ו</span>ן</h1>
-<p>בטלפון: במסך הפתיחה או בתפריט, "מסך טלוויזיה", ומקלידים את הקוד</p>
+<p>בטלפון פותחים את <b dir="ltr">${PUBLIC}</b>, ובמסגרת "מסך טלוויזיה" מקלידים את הקוד</p>
 <div class="tvbigcode num">${esc(tvCode)}</div>
-<p>${!linked ? 'מתחבר…' : T ? 'הטלפון מחובר. מחכים שהמשחק יתחיל.' : 'מחכה לטלפון…'}</p>
+<p>${!linked ? 'מתחבר…' : T ? 'הטלפון מחובר. מחכים שהמשחק יתחיל.' : 'מחכה לטלפון… הקוד נשאר קבוע, מקלידים אותו פעם אחת.'}</p>
 ${sound}<button class="tvlink" data-act="tv-exit">יציאה ממצב טלוויזיה</button></div>`;
   }
   const ps = T.players.filter((p) => p && typeof p === 'object').slice(0, 8), phase = String(T.phase), goal = tvNum(T.goal);
@@ -634,7 +734,7 @@ ${sound}<button class="tvlink" data-act="tv-exit">יציאה ממצב טלווי
   }
   const most = Math.max(...ps.map((p) => cardsOf(p).length));
   const k = Math.min(1, 9 / (most + 2)).toFixed(2);
-  return `<div class="tv"><div class="tvtop"><b class="tvlogo">שנת<span>ו</span>ן</b><span>${sound}<span class="tvcode">קוד <b class="num">${esc(tvCode)}</b></span></span></div>
+  return `<div class="tv"><div class="tvtop"><b class="tvlogo">שנת<span>ו</span>ן</b><span>${sound}<span class="tvcode">קוד <b class="num">${esc(tvCode)}</b></span><button class="tvlink" data-act="tv-exit">יציאה</button></span></div>
 <div class="tvmain"><div class="tvstage">${stage}</div><div class="tvcols" style="--k:${k};grid-template-columns:repeat(${ps.length <= 4 ? ps.length : Math.ceil(ps.length / 2)},1fr)">${ps.map(col).join('')}</div></div>${phase === 'over' ? confetti() : ''}</div>`;
 }
 
@@ -809,7 +909,7 @@ ${setup.names.length < 8 ? '<button class="btn ghost small" data-act="add">+ ע�
 <div class="box"><h2>כמה קלפים לניצחון</h2><div class="seg">${[5, 7, 10].map((g) => `<button data-goal="${g}" class="${setup.goal === g ? 'on' : ''}">${g}</button>`).join('')}</div></div>
 ${choose}
 <div class="box"><h2>ספוטיפיי</h2>${tok
-  ? '<p class="okline">✓ מחובר. שמים את הפלייליסט על ערבוב בספוטיפיי, והאפליקציה תדע מה מתנגן.</p><button class="btn ghost small" data-act="logout">ניתוק</button>'
+  ? '<p class="okline">✓ מחובר. שמים את הפלייליסט על ערבוב בספוטיפיי, והאפליקציה תדע מה מתנגן.</p><p class="how" style="margin-bottom:10px">המוזיקה נשמעת במכשיר שספוטיפיי מנגן בו: הטלפון, הטלוויזיה או רמקול.</p><div class="row"><button class="btn ghost small" data-act="devices">בחירת מכשיר ניגון</button><button class="btn ghost small" data-act="logout">ניתוק</button></div>'
   : !SECURE
   ? '<p class="how">חיבור לספוטיפיי אפשרי רק כשהמשחק נפתח בכתובת מאובטחת (https), והכתובת הזאת אינה כזאת. המשחק עובד גם בלי חיבור: האפליקציה שולפת קלף ומשמיעה קטע מהשיר.</p>'
   : `<p class="how">רשות. חיבור חד־פעמי, כדי שספוטיפיי ידווח לאפליקציה איזה שיר מתנגן. ב־developer.spotify.com/dashboard יוצרים אפליקציה (Web API), ומדביקים בה את הכתובת הזאת כ־Redirect URI:</p><code>${esc(REDIRECT)}</code><p class="how">אחר כך מעתיקים מעמוד האפליקציה את ה־Client ID ומדביקים כאן. מי שמתחבר ואינו בעל האפליקציה צריך להופיע ב־User Management שלה. דילוג ועצירה מתוך המשחק דורשים פרימיום.</p><div class="name" style="margin-top:10px"><input data-client value="${esc(clientId)}" placeholder="Client ID" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false"></div>${ui.spMsg ? `<p class="warn">${esc(ui.spMsg)}</p>` : ''}<button class="btn ghost small" data-act="login">התחברות לספוטיפיי</button><p class="how" style="margin-top:10px">בלי חיבור המשחק עובד גם כן: האפליקציה שולפת קלף ומשמיעה קטע מהשיר.</p>`}</div>
@@ -831,10 +931,10 @@ function viewScores() {
 
 function viewPeek() {
   const p = S.players[ui.peek];
-  return `<div class="peek"><div><div class="top"><b>הציר של ${esc(p.name)}</b><button data-act="peek-close">סגירה</button></div>
+  return `<div class="peek"><div><div class="top"><b>הציר של ${esc(p.name)}</b><button data-act="peek-close">✕ סגירה</button></div>
 <p class="hint"><span class="num">${p.cards.length}/${S.goal}</span> קלפים · <span class="coin">${coins(p.tokens) || '–'}</span></p>
 ${p.cards.map((id) => tcard(id)).join('')}
-<button class="btn ghost" data-act="peek-close" style="margin-top:14px">חזרה למשחק</button></div></div>`;
+<button class="btn" data-act="peek-close" style="margin-top:14px">חזרה למשחק</button></div></div>`;
 }
 
 function viewReady() {
@@ -852,7 +952,8 @@ ${ui.undo && S.n > 1 ? '<button class="linkbtn" data-act="undo">↩ טעות ב�
 }
 
 function viewTop() {
-  return '<div class="top"><b>שנתון</b><span><button data-act="rules">חוקים</button> · <button data-act="menu">תפריט</button></span></div>';
+  const dot = tv.code && tv.links.length ? `<i class="tvdot ${tvOn() ? 'on' : ''}">${tvOn() ? 'טלוויזיה ✓' : 'טלוויזיה…'}</i>` : '';
+  return `<div class="top"><b>שנתון${dot}</b><span><button data-act="rules">חוקים</button><button data-act="menu" class="main">☰ תפריט</button></span></div>`;
 }
 
 function viewRules() {
@@ -892,21 +993,42 @@ function viewRules() {
 </div>`;
 }
 
+function viewDevices(close, back) {
+  const kind = { Computer: 'מחשב', Smartphone: 'טלפון', Tablet: 'טאבלט', Speaker: 'רמקול', TV: 'טלוויזיה', CastVideo: 'טלוויזיה (Chromecast)', CastAudio: 'רמקול (Chromecast)', AVR: 'מערכת שמע', STB: 'ממיר', AudioDongle: 'מתאם שמע', GameConsole: 'קונסולה', Automobile: 'רכב' };
+  const isTv = (d) => /tv|castvideo|stb/i.test(String(d.type)) ? 1 : 0;
+  const list = (dev.list || []).slice().sort((a, b) => isTv(b) - isTv(a));
+  const rows = list.map((d) => `<button data-dev="${esc(d.id)}" class="${d.is_active ? 'on' : ''}" ${dev.busy || d.is_restricted ? 'disabled' : ''}><span dir="auto">${esc(d.name)}<small>${kind[d.type] || esc(d.type)}${d.is_restricted ? ' · אי אפשר לבחור מכאן, רק מתוך ספוטיפיי' : ''}</small></span><em>${d.is_active ? '♪ מנגן עכשיו' : 'להעביר לכאן'}</em></button>`).join('');
+  const none = dev.list && !list.length && !dev.msg ? '<p class="warn">ספוטיפיי לא מדווח על אף מכשיר. פותחים את אפליקציית ספוטיפיי, מנגנים שיר ולוחצים רענון.</p>' : '';
+  return `<div class="peek"><div><div class="top"><b>איפה ספוטיפיי מנגן</b>${close}</div>
+<p class="how">במצב ספוטיפיי המוזיקה יוצאת מאפליקציית ספוטיפיי ולא מהמשחק, ולכן היא נשמעת במכשיר שספוטיפיי מנגן בו. כדי לשמוע אותה בטלוויזיה בוחרים כאן את הטלוויזיה, או רמקול.</p>
+${dev.busy && !dev.list ? '<p class="hint">בודק אילו מכשירים זמינים…</p>' : ''}
+<div class="devs">${rows}</div>${none}
+${dev.msg ? `<p class="warn" style="margin-top:12px">${esc(dev.msg)}</p>` : ''}
+<button class="btn ghost" data-act="devices" ${dev.busy ? 'disabled' : ''} style="margin-top:12px">↻ רענון הרשימה</button>
+<p class="how" style="margin-top:12px">הטלוויזיה לא ברשימה? פותחים בה את אפליקציית ספוטיפיי עם אותו חשבון, ומרעננים. אפשר גם לבחור אותה בתוך ספוטיפיי בטלפון, בסמל המכשירים שבמסך הניגון. העברה מכאן דורשת פרימיום.</p>
+${back}</div></div>`;
+}
+
 function viewSheet() {
-  const close = '<button data-act="sheet-close">סגירה</button>';
-  if (ui.sheet === 'rules') return `<div class="peek"><div><div class="top"><b>חוקי המשחק</b>${close}</div>${viewRules()}<button class="btn ghost" data-act="sheet-close" style="margin-top:16px">חזרה למשחק</button></div></div>`;
+  const close = '<button data-act="sheet-close">✕ סגירה</button>';
+  const back = `<button class="btn" data-act="sheet-close" style="margin-top:18px">${S ? 'חזרה למשחק' : 'חזרה'}</button>`;
+  if (ui.sheet === 'devices') return viewDevices(close, back);
+  if (ui.sheet === 'rules') return `<div class="peek"><div><div class="top"><b>חוקי המשחק</b>${close}</div>${viewRules()}${back}</div></div>`;
   const canFull = !!document.documentElement.requestFullscreen, full = !!document.fullscreenElement;
-  return `<div class="peek"><div><div class="top"><b>תפריט</b>${close}</div>
+  return `<div class="peek"><div class="menu"><div class="top"><b>תפריט</b>${close}</div>
+<button class="btn" data-act="sheet-close">▶ חזרה למשחק</button>
 <button class="btn ghost" data-act="undo" ${ui.undo ? '' : 'disabled'}>↩ ביטול המהלך האחרון</button>
 <p class="hint">מחזיר צעד אחד אחורה: היפוך, קנייה, החלפת שיר או מעבר תור.</p>
+<button class="btn ghost" data-act="rules">חוקי המשחק</button>
+${S.mode === 'sp' ? '<button class="btn ghost" data-act="devices">איפה ספוטיפיי מנגן</button>' : ''}
 <div class="box" style="margin-top:14px"><h2>תיקון אסימונים</h2>
 ${S.players.map((p, i) => `<div class="tokrow"><b>${esc(p.name)}</b><button data-tok="${i}:-1" ${p.tokens <= 0 ? 'disabled' : ''} aria-label="פחות">−</button><span class="coin">${coins(p.tokens) || '0'}</span><button data-tok="${i}:1" ${p.tokens >= MAX_TOKENS ? 'disabled' : ''} aria-label="יותר">+</button></div>`).join('')}</div>
 ${viewTvBox()}${viewFixes()}<button class="btn ghost" data-act="sound">צלילים ורטט: ${soundOn ? 'פועלים' : 'כבויים'}</button>
-${canFull ? `<button class="btn ghost" data-act="full" style="margin-top:8px">${full ? 'יציאה ממסך מלא' : 'מסך מלא'}</button>` : ''}
-<div style="margin-top:22px">${ui.quit
+${canFull ? `<button class="btn ghost" data-act="full">${full ? 'יציאה ממסך מלא' : 'מסך מלא'}</button>` : ''}
+<div style="margin-top:26px">${ui.quit
     ? '<p class="hint" style="margin-bottom:8px">לסיים את המשחק הנוכחי? הוא לא יישמר.</p><div class="row"><button class="btn small" data-act="quit-yes">כן, לסיים</button><button class="btn ghost small" data-act="quit-no">לא</button></div>'
-    : '<button class="btn ghost" data-act="quit">לסיים את המשחק</button>'}</div>
-<button class="btn ghost" data-act="sheet-close" style="margin-top:8px">חזרה למשחק</button></div></div>`;
+    : '<button class="btn ghost danger" data-act="quit">✕ לסיים את המשחק</button>'}</div>
+</div></div>`;
 }
 
 function viewPast() {
@@ -949,7 +1071,7 @@ function viewListen() {
   const c = S.challenge ? S.players[S.challenge.p] : null, CL = c ? lvl(c) : 'o';
   const player = sp
     ? (ui.busy ? '<p class="hint">בודק מה מתנגן…</p>'
-      : s ? `<p class="live">השיר מתנגן בספוטיפיי</p><p class="hint">מקשיבים ובוחרים מקום בציר. השם נחשף רק כשהופכים.</p><div class="acts"><button data-act="pp">${ui.paused ? 'המשך ניגון' : 'עצירה'}</button><button data-act="sync">סנכרון מחדש</button></div>`
+      : s ? `<p class="live">השיר מתנגן בספוטיפיי</p>${ui.dev ? `<p class="hint" style="margin-top:0">מתנגן ב: <b dir="auto">${esc(ui.dev)}</b></p>` : ''}<p class="hint">מקשיבים ובוחרים מקום בציר. השם נחשף רק כשהופכים.</p><div class="acts"><button data-act="pp">${ui.paused ? 'המשך ניגון' : 'עצירה'}</button><button data-act="sync">סנכרון</button><button data-act="devices">מכשיר ניגון</button></div>`
       : `<p class="warn">${ui.msg || 'לוחצים סנכרון כדי לבדוק מה מתנגן.'}</p><button class="btn small" data-act="sync">סנכרון</button>`)
     : clip
     ? `<button class="play ${au.paused ? '' : 'on'}" data-act="play" aria-label="נגן">${au.paused ? '▶' : '❚❚'}</button><div class="bar"><div id="prog"></div></div><p class="hint">קטע של חצי דקה מהשיר, חוזר על עצמו עד התור הבא.</p>`
@@ -1053,7 +1175,7 @@ function render() {
     : fd.client != null ? '[data-client]' : fd.tvcode != null ? '[data-tvcode]' : null;
   const typed = keep ? f.value : '';
   app.innerHTML = (!S ? viewSetup() : S.phase === 'over' ? viewOver() : S.phase === 'reveal' ? viewReveal() : S.phase === 'ready' ? viewReady() : viewListen())
-    + (S && ui.peek != null ? viewPeek() : '') + (S && ui.sheet ? viewSheet() : '');
+    + (S && ui.peek != null ? viewPeek() : '') + (ui.sheet && (S || ui.sheet === 'devices') ? viewSheet() : '');
   if (keep) { const n = $(keep); if (n) { n.value = typed; n.focus(); } }
   ui.anim = false;
   tv.shown = tvStatus(); tvPush();
@@ -1064,6 +1186,7 @@ app.addEventListener('input', (e) => {
   const d = e.target.dataset;
   if (d.name != null) setup.names[d.name] = e.target.value;
   if (d.client != null) { clientId = e.target.value.replace(/[^0-9a-z]/gi, ''); LS.set('shnaton-client', clientId); }
+  if (d.tvcode != null) { const v = e.target.value.replace(/\D/g, ''); if (v.length === 4) { tv.code = v; tv.own = false; tvConnect(); render(); return; } }   // the fourth digit connects
   if (d.guess && S) {
     const y = validYear(e.target.value) || null;
     if (d.guess === 'me') S.guess = y; else if (S.challenge) S.challenge.guess = y;
@@ -1079,7 +1202,7 @@ app.addEventListener('keydown', (e) => {
 });
 
 app.addEventListener('click', (e) => {
-  const t = e.target.closest('[data-act],[data-slot],[data-who],[data-goal],[data-del],[data-peek],[data-tok],[data-level],[data-deck],[data-dec]');
+  const t = e.target.closest('[data-act],[data-slot],[data-who],[data-goal],[data-del],[data-peek],[data-tok],[data-level],[data-deck],[data-dec],[data-dev]');
   if (!t || t.disabled) return;
   const d = t.dataset;
   const snap = () => { ui.undo = JSON.stringify(S); };   // one step back, for a tap that was a mistake
@@ -1090,6 +1213,7 @@ app.addEventListener('click', (e) => {
   else if (d.deck) toggle(setup.decksOff, DECKS[+d.deck]);
   else if (d.dec) toggle(setup.decadesOff, +d.dec);
   else if (d.del) { setup.names.splice(+d.del, 1); setup.levels.splice(+d.del, 1); }
+  else if (d.dev) { devPick(d.dev); return; }
   else if (d.who) { S.challenge = { p: +d.who, slot: null }; ui.asking = 'where'; }
   else if (d.slot) {
     const i = +d.slot;
@@ -1117,9 +1241,10 @@ app.addEventListener('click', (e) => {
     case 'tv-on': { const i = $('[data-tvcode]'), v = i ? i.value.replace(/\D/g, '') : ''; if (v.length !== 4) { if (i) i.style.borderColor = 'var(--bad)'; return; } tv.code = v; tv.own = false; tvConnect(); break; }
     case 'tv-off': tvOff(); break;
     case 'tv-own': tv.own = !tv.own; break;
-    case 'tv-mode': LS.set('shnaton-tvcode', null); location.search = '?tv'; return;
-    case 'tv-exit': location.href = REDIRECT; return;
-    case 'tv-sound': tvSound = true; au.muted = false; try { au.src = SILENCE; const p = au.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {} fx.ok(); keepAwake(); tvHello(); tvAudio(T && T.audio); break;
+    case 'devices': ui.sheet = 'devices'; ui.quit = false; devLoad(); return;
+    case 'tv-mode': LS.set('shnaton-tvmode', '1'); location.search = '?tv'; return;
+    case 'tv-exit': LS.set('shnaton-tvmode', '0'); location.href = REDIRECT; return;
+    case 'tv-sound': tvUnmute(); return;
 
     case 'bonus-yes': S.bonus = true; break;
     case 'bonus-no': S.bonus = false; break;
