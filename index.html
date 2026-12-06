@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>שנתון</title>
+<meta name="description" content="שנתון: שומעים שיר ומנחשים איפה הוא על ציר הזמן. משחק מוזיקה לשניים ויותר על טלפון אחד.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#141925">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;900&family=Barlow+Condensed:wght@700&display=swap" rel="stylesheet">
+<style>
+:root { --bg: #141925; --panel: #1f2636; --line: #333c52; --text: #f4f1ea; --dim: #a3abbd; --hot: #ff4f8b; --ok: #3ddc97; --bad: #ff6b5e; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: var(--bg); }
+body { font-family: Heebo, "Segoe UI", Arial, sans-serif; color: var(--text); font-size: 16px; line-height: 1.4; }
+#app { max-width: 520px; margin: 0 auto; padding: 14px 16px 180px; min-height: 100vh; }
+button, input, a.btn { font: inherit; }
+button { cursor: pointer; }
+h1, h2, p { margin: 0; }
+.num { font-family: "Barlow Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 700; direction: ltr; unicode-bidi: isolate; }
+
+.btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 54px; padding: 10px 18px; border: 0; border-radius: 16px; background: var(--hot); color: #fff; font-weight: 900; font-size: 18px; text-decoration: none; text-align: center; }
+.btn.ghost { background: transparent; color: var(--text); border: 1.5px solid var(--line); font-weight: 700; font-size: 16px; min-height: 48px; }
+.btn.small { min-height: 44px; font-size: 15px; font-weight: 700; border-radius: 12px; }
+.btn:disabled { opacity: .35; }
+.row { display: flex; gap: 10px; }
+.row > * { flex: 1; min-width: 0; }
+
+/* setup */
+.hero { padding: 34px 0 22px; text-align: center; }
+.hero h1 { font-size: 72px; font-weight: 900; line-height: 1; letter-spacing: -1px; }
+.hero h1 span { color: var(--hot); }
+.hero p { color: var(--dim); margin-top: 8px; }
+.box { background: var(--panel); border-radius: 20px; padding: 16px; margin-bottom: 14px; }
+.box h2 { font-size: 15px; font-weight: 700; color: var(--dim); margin-bottom: 10px; }
+.name { display: flex; gap: 8px; margin-bottom: 8px; }
+.name input { flex: 1; min-width: 0; height: 48px; padding: 0 14px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--bg); color: var(--text); font-size: 17px; }
+.name input:focus { outline: none; border-color: var(--hot); }
+.name button { width: 48px; height: 48px; border-radius: 12px; border: 1.5px solid var(--line); background: transparent; color: var(--dim); font-size: 22px; }
+.seg { display: flex; gap: 8px; }
+.seg button { flex: 1; height: 48px; border-radius: 12px; border: 1.5px solid var(--line); background: transparent; color: var(--text); font-size: 17px; font-weight: 700; }
+.seg button.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+.how { color: var(--dim); font-size: 14.5px; }
+.how b { color: var(--text); }
+.how li { margin-bottom: 5px; }
+.how ol { margin: 0; padding-inline-start: 20px; }
+
+/* game */
+.top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.top b { font-weight: 900; font-size: 20px; }
+.top button { background: none; border: 0; color: var(--dim); font-size: 14px; padding: 8px 0; text-decoration: underline; }
+.scores { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin: 0 -16px 14px; padding-inline: 16px; scrollbar-width: none; }
+.chip { font: inherit; color: inherit; text-align: start; cursor: pointer; flex: none; padding: 8px 12px; border-radius: 14px; background: var(--panel); border: 1.5px solid transparent; min-width: 84px; }
+.chip.on { border-color: var(--hot); }
+.chip i { display: block; font-style: normal; font-size: 13px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 110px; }
+.chip .num { font-size: 26px; line-height: 1; }
+.chip .num small { font-size: 15px; color: var(--dim); }
+.chip u { text-decoration: none; color: #ffd166; font-size: 11px; letter-spacing: 1px; margin-inline-start: 6px; }
+.turn { font-size: 15px; color: var(--dim); }
+.turn b { display: block; font-size: 30px; font-weight: 900; color: var(--text); line-height: 1.1; }
+
+.deckcard { margin: 14px 0; border-radius: 22px; padding: 18px; background: var(--panel); text-align: center; }
+.play { width: 108px; height: 108px; border-radius: 50%; border: 0; background: var(--hot); color: #fff; font-size: 40px; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 0 0 10px rgba(255,79,139,.16); }
+.play.on { animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 20px rgba(255,79,139,.07); } }
+.bar { height: 5px; border-radius: 3px; background: var(--line); margin: 20px 6px 8px; overflow: hidden; direction: ltr; }
+.bar div { height: 100%; width: 0; background: var(--hot); }
+.hint { font-size: 13.5px; color: var(--dim); margin-top: 8px; }
+.deckcard .btn { margin-top: 4px; }
+.acts { display: flex; gap: 8px; margin-top: 14px; }
+.acts button { flex: 1; min-height: 42px; border-radius: 12px; border: 1.5px solid var(--line); background: transparent; color: var(--text); font-size: 14px; font-weight: 500; }
+.acts button:disabled { opacity: .35; }
+.acts button.on { border-color: #ffd166; color: #ffd166; background: rgba(255,209,102,.12); font-weight: 700; }
+.coin { color: #ffd166; }
+
+.q { font-weight: 900; font-size: 19px; margin: 20px 0 10px; }
+.q small { display: block; font-weight: 400; font-size: 14px; color: var(--dim); }
+.slot { display: block; width: 100%; min-height: 46px; margin: 6px 0; border-radius: 12px; border: 1.5px dashed var(--line); background: transparent; color: var(--dim); font-size: 15px; }
+.slot.on { border-style: solid; border-color: var(--hot); background: rgba(255,79,139,.14); color: #fff; font-weight: 700; }
+.slot.ch { border-style: solid; border-color: #ffd166; background: rgba(255,209,102,.12); color: #ffd166; font-weight: 700; }
+.slot:disabled { opacity: .5; }
+.tc { display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-radius: 14px; background: var(--tint); color: #1c2230; margin: 6px 0; }
+.tc .num { font-size: 38px; line-height: 1; color: var(--deep); flex: none; min-width: 72px; text-align: center; }
+.tc span { min-width: 0; font-size: 14px; line-height: 1.25; }
+.tc span b, .tc span i { display: block; font-style: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tc.new { outline: 3px solid var(--ok); outline-offset: 2px; }
+.d1950 { --deep: #7a5230; --tint: #f3e9dd; } .d1960 { --deep: #c2410c; --tint: #fde8d8; }
+.d1970 { --deep: #a16207; --tint: #fbf0c9; } .d1980 { --deep: #be185d; --tint: #fce1ec; }
+.d1990 { --deep: #0f766e; --tint: #d9f2ee; } .d2000 { --deep: #1d4ed8; --tint: #dfe8fd; }
+.d2010 { --deep: #6d28d9; --tint: #ebe2fc; } .d2020 { --deep: #15803d; --tint: #dff3e4; }
+
+.dock { position: fixed; inset-inline: 0; bottom: 0; padding: 12px 16px 18px; background: linear-gradient(transparent, var(--bg) 26%); }
+.dock > div { max-width: 488px; margin: 0 auto; display: flex; gap: 10px; }
+.dock .btn.ghost { flex: 0 0 34%; background: var(--bg); }
+
+/* reveal */
+.verdict { text-align: center; font-size: 34px; font-weight: 900; margin: 6px 0 2px; }
+.verdict.ok { color: var(--ok); } .verdict.no { color: var(--bad); }
+.sub { text-align: center; color: var(--dim); margin-bottom: 14px; }
+.big { border-radius: 24px; background: var(--tint); color: #1c2230; text-align: center; padding: 22px 18px; }
+.big b { display: block; font-size: 21px; font-weight: 900; line-height: 1.2; }
+.big .num { display: block; font-size: 112px; line-height: .95; color: var(--deep); margin: 10px 0 8px; padding: 8px 0 2px; border-block: 2px solid var(--deep); }
+.big i { display: block; font-style: normal; font-size: 19px; font-weight: 500; line-height: 1.25; }
+.big a { display: inline-block; margin-top: 14px; color: var(--deep); font-size: 14px; font-weight: 700; }
+.bonus { margin: 14px 0; }
+.bonus.on { background: rgba(255,209,102,.16); border-color: #ffd166; color: #ffd166; }
+.sheet { background: var(--panel); border-radius: 20px; padding: 16px; margin: 14px 0; }
+.sheet h2 { font-size: 17px; margin-bottom: 10px; }
+.sheet .btn { margin-top: 8px; }
+.ready { text-align: center; padding: 22px 0 4px; }
+.ready p { color: var(--dim); }
+.ready h1 { font-size: 58px; font-weight: 900; line-height: 1.05; margin: 2px 0 0; overflow-wrap: anywhere; }
+.dock .col { flex-direction: column; }
+.dock .col .btn.ghost { flex: none; }
+.peek { position: fixed; inset: 0; z-index: 5; overflow: auto; background: var(--bg); padding: 14px 16px 40px; }
+.peek > div { max-width: 488px; margin: 0 auto; }
+.btn.gold { background: #ffd166; color: #1c2230; }
+.btn.ghost.picked { border-color: var(--text); background: rgba(255,255,255,.08); }
+.center { text-align: center; }
+.live { font-size: 20px; font-weight: 900; padding: 14px 0 4px; }
+.live::before { content: "♪ "; color: var(--hot); }
+.warn { color: #ffd166; font-size: 15px; margin: 6px 0 12px; }
+.box code { display: block; direction: ltr; text-align: left; background: var(--bg); border-radius: 10px; padding: 10px 12px; font-size: 13px; margin: 6px 0 10px; overflow-wrap: anywhere; user-select: all; }
+.box .okline { color: var(--ok); font-weight: 700; margin-bottom: 10px; }
+.tip { background: rgba(255,255,255,.06); border-radius: 12px; padding: 10px 12px; font-size: 14px; color: var(--dim); margin: 10px 0; }
+.rules h3 { font-size: 17px; font-weight: 900; margin: 18px 0 6px; color: var(--hot); }
+.rules p, .rules li { color: var(--text); font-size: 15.5px; line-height: 1.5; margin: 0 0 6px; }
+.rules ol, .rules ul { margin: 0 0 8px; padding-inline-start: 20px; }
+.tokrow { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.tokrow b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tokrow .coin { min-width: 62px; text-align: center; letter-spacing: 1px; }
+.tokrow button { width: 46px; height: 46px; border-radius: 12px; border: 1.5px solid var(--line); background: transparent; color: var(--text); font-size: 24px; line-height: 1; }
+.tokrow button:disabled { opacity: .3; }
+.peek .btn.ghost + .btn.ghost { margin-top: 8px; }
+.past { font-size: 15px; margin: 0 0 6px; color: var(--dim); }
+.past .when { display: inline-block; min-width: 44px; color: var(--dim); font-size: 15px; }
+.past b { color: var(--text); font-size: 17px; }
+.past .won { color: var(--text); font-weight: 700; }
+.past.tally { color: var(--text); margin-bottom: 10px; }
+.flipwrap { position: relative; perspective: 900px; }
+.cardback { position: absolute; inset: 0; border-radius: 24px; background: var(--panel); border: 2px dashed var(--line); display: flex; align-items: center; justify-content: center; font-size: 120px; font-weight: 900; color: var(--hot); animation: flipout .3s ease-in forwards; }
+.flipwrap.go .big { animation: flipin .36s .3s cubic-bezier(.2,.9,.3,1.2) both; }
+.late { animation: fade .3s .62s both; }
+@keyframes flipout { to { transform: rotateY(90deg); } }
+@keyframes flipin { from { transform: rotateY(-90deg); } to { transform: none; } }
+@keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.confetti { position: fixed; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
+.confetti i { position: absolute; top: -24px; width: 9px; height: 15px; border-radius: 2px; animation: fall linear forwards; }
+@keyframes fall { to { transform: translateY(112vh) rotate(700deg); } }
+#awake { position: fixed; bottom: 0; left: 0; width: 2px; height: 2px; opacity: .01; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .cardback, .confetti { display: none; } .flipwrap.go .big, .late { animation: none; } }
+.name button.lvl { width: 74px; font-size: 14px; font-weight: 700; color: var(--text); }
+.name button.lvl.l-p { border-color: #6d9bff; color: #6d9bff; }
+.name button.lvl.l-e { border-color: #ffd166; color: #ffd166; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.chips button { min-height: 40px; padding: 4px 13px; border-radius: 20px; border: 1.5px solid var(--line); background: transparent; color: var(--dim); font-size: 14px; }
+.chips button.on { background: var(--text); color: var(--bg); border-color: var(--text); font-weight: 700; }
+.box h2.sub2 { margin-top: 4px; }
+.chip em { font-style: normal; font-size: 11px; color: var(--dim); border: 1px solid var(--line); border-radius: 6px; padding: 0 5px; margin-inline-start: 6px; }
+.yearin { display: flex; align-items: center; gap: 12px; background: var(--panel); border-radius: 16px; padding: 12px 14px; margin: 12px 0 0; }
+.yearin span { flex: 1; min-width: 0; font-weight: 700; }
+.yearin small { display: block; font-weight: 400; color: var(--dim); font-size: 13px; }
+.yearin input, .fixrow input { flex: none; width: 104px; height: 48px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--bg); color: var(--text); font-family: "Barlow Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 700; font-size: 26px; text-align: center; direction: ltr; }
+.yearin input:focus, .fixrow input:focus { outline: none; border-color: var(--hot); }
+.fixrow { display: flex; gap: 8px; align-items: center; }
+.fixrow .btn { flex: 1; margin-top: 0; }
+.linkbtn { display: block; margin: 8px auto 0; background: none; border: 0; color: var(--dim); font-size: 14px; text-decoration: underline; padding: 8px; }
+textarea.fixes { display: block; width: 100%; border-radius: 10px; border: 1.5px solid var(--line); background: var(--bg); color: var(--text); font: 12px/1.5 monospace; padding: 8px 10px; margin: 8px 0 10px; resize: none; white-space: pre; overflow: auto; }
+.yearhit { text-align: center; color: #ffd166; font-weight: 900; font-size: 18px; margin: 12px 0 0; }
+.win { text-align: center; padding: 40px 0 20px; }
+.win p { color: var(--dim); }
+.win h1 { font-size: 54px; font-weight: 900; line-height: 1.05; margin: 6px 0 4px; color: var(--hot); overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<audio id="au" preload="auto" loop></audio>
+<video id="awake" playsinline loop preload="none"><source src="awake.webm" type="video/webm"><source src="awake.mp4" type="video/mp4"></video>
+<script>
+const DECK = [{"id":"7s25THrKz86DM225dOYwnr","y":1967,"a":"Aretha Franklin","t":"Respect","p":"https://p.scdn.co/mp3-preview/7768dd513193e30ab1ad19deeff2dcc63d2c7555","d":"All Out 60s","u":0},{"id":"3xsOtNxtBW0oTI1OWKAzTm","y":1964,"a":"Dionne Warwick","t":"Walk on By","p":"https://p.scdn.co/mp3-preview/cbe4c6d9813a2d8fd3fac79b8a54b67c6ba86794","d":"All Out 60s","u":0},{"id":"1OppEieGNdItZbE14gLBEv","y":1966,"a":"The Supremes","t":"You Can't Hurry Love","p":"https://p.scdn.co/mp3-preview/960f8379544c6491781957aeca265bfeddc80d59","d":"All Out 60s","u":0},{"id":"1zW2csx1vVJrKfvDrFQNVt","y":1961,"a":"Harry Belafonte","t":"Jump in the Line","p":"https://p.scdn.co/mp3-preview/ae15e063dfa1f2e52eecbaada3d22786ed751b54","d":"All Out 60s","u":0},{"id":"3NfxSdJnVdon1axzloJgba","y":1968,"a":"Aretha Franklin","t":"I Say a Little Prayer","p":"https://p.scdn.co/mp3-preview/15d06d515184acb84a761784bf46efb2289740e8","d":"All Out 60s","u":0},{"id":"35hfuechuOqaW31ogdauO7","y":1964,"a":"Betty Everett","t":"It's In The Kiss (The Shoop Shoop Song)","p":"https://p.scdn.co/mp3-preview/fe0cb3bb20ba0f7701bdd9ba6f0647d4e589d5c4","d":"All Out 60s","u":0},{"id":"5E1pngWasYW2Y6OjV6WMUs","y":1963,"a":"Lesley Gore","t":"You Don't Own Me","p":"https://p.scdn.co/mp3-preview/0fe0a64026b1f81d4b97bc048eac1b8d642a9a60","d":"All Out 60s","u":0},{"id":"0bfvHnWWOeU1U5XeKyVLbW","y":1967,"a":"Frankie Valli","t":"Can't Take My Eyes off You","p":"https://p.scdn.co/mp3-preview/203b8db25a4ab9ca62e5ca1626c39d9f09802ea6","d":"All Out 60s","u":0},{"id":"3BQHpFgAp4l80e1XslIjNI","y":1965,"a":"The Beatles","t":"Yesterday","p":"https://p.scdn.co/mp3-preview/4e5bed3f38f48a27ad87bffef5ba754c64028228","d":"All Out 60s","u":0},{"id":"2GbePPrWWSRxcmW6QRSPae","y":1967,"a":"Erma Franklin","t":"Piece of My Heart","p":"https://p.scdn.co/mp3-preview/4b280afa1a01735e49422e3c810a78c30cc3bb65","d":"All Out 60s","u":0},{"id":"44AyOl4qVkzS48vBsbNXaC","y":1961,"a":"Elvis Presley","t":"Can't Help Falling in Love","p":"https://p.scdn.co/mp3-preview/ddb3e782f04a42c4380d839e23a7e675a5b1f9ec","d":"All Out 60s","u":0},{"id":"1WN4uNclrDuczTO3bCr8s1","y":1963,"a":"The Ronettes","t":"Be My Baby","p":"https://p.scdn.co/mp3-preview/13875e8cb6581795cd38c8f8b4e9899268335ee8","d":"All Out 60s","u":0},{"id":"7jmHyHMEqm9MJWiMAneF05","y":1962,"a":"Ben E. King","t":"Stand By Me","p":"https://p.scdn.co/mp3-preview/68bff7600dd930754e1cf9cb7fa6b10d04a5059f","d":"All Out 60s","u":0},{"id":"20OFwXhEXf12DzwXmaV7fj","y":1969,"a":"Creedence Clearwater Revival","t":"Bad Moon Rising","p":"https://p.scdn.co/mp3-preview/27b898b53b0e9553509e47eb9a6738c27c97168f","d":"All Out 60s","u":0},{"id":"1qRA5BS78u3gME0loMl9AA","y":1966,"a":"Buffalo Springfield","t":"For What It's Worth","p":"https://p.scdn.co/mp3-preview/a5182a1845bef0f42372b386374a797d8948a78e","d":"All Out 60s","u":0},{"id":"6cZrsaNb4Zo9E5KHk7gcz5","y":1969,"a":"The Jackson 5","t":"Who's Lovin' You","p":"https://p.scdn.co/mp3-preview/67c5dd529a1f4fccd2d897fb330eb8f8e1ca2974","d":"All Out 60s","u":0},{"id":"4feXcsElKIVsGwkbnTHAfV","y":1967,"a":"Frank Sinatra, Nancy Sinatra","t":"Somethin' Stupid","p":"https://p.scdn.co/mp3-preview/a82a1c7a9ef51533572f492831d154eac8f23b3a","d":"All Out 60s","u":0},{"id":"6H3kDe7CGoWYBabAeVWGiD","y":1969,"a":"The Rolling Stones","t":"Gimme Shelter","p":"https://p.scdn.co/mp3-preview/5f40ddd21847b7bc3480e35c77ad3cbb6679975b","d":"All Out 60s","u":0},{"id":"5jgFfDIR6FR0gvlA56Nakr","y":1968,"a":"The Beatles","t":"Blackbird","p":"https://p.scdn.co/mp3-preview/f67978ea311cf631776be6bc403b31204d0cccec","d":"All Out 60s","u":0},{"id":"0hCB0YR03f6AmQaHbwWDe8","y":1969,"a":"Led Zeppelin","t":"Whole Lotta Love","p":"https://p.scdn.co/mp3-preview/89f3dc45265602fa874c23d638538af0f2c6b56a","d":"All Out 60s","u":0},{"id":"2SpEHTbUuebeLkgs9QB7Ue","y":1973,"a":"Dolly Parton","t":"Jolene","p":"https://p.scdn.co/mp3-preview/dd703b76c54a7467f6a78861aa1500b541b7e6b8","d":"All Out 70s","u":0},{"id":"0ofHAoxe9vBkTCp2UQIavz","y":1977,"a":"Fleetwood Mac","t":"Dreams","p":"https://p.scdn.co/mp3-preview/30d63954de3ee9c0bc3600a4560260cb252d4fbd","d":"All Out 70s","u":0},{"id":"2LawezPeJhN4AWuSB0GtAU","y":1970,"a":"Creedence Clearwater Revival","t":"Have You Ever Seen The Rain","p":"https://p.scdn.co/mp3-preview/9b5348b8d7c6bb14b63998903a46348657f70c2e","d":"All Out 70s","u":0},{"id":"2zYzyRzz6pRmhPzyfMEC8s","y":1979,"a":"AC/DC","t":"Highway to Hell","p":"https://p.scdn.co/mp3-preview/1677f9ed9090db5a4962a95d2dccdf8fdb79a1ab","d":"All Out 70s","u":0},{"id":"77bNe6jYY8yHdP7orXrz5I","y":1974,"a":"Dolly Parton","t":"I Will Always Love You","p":"https://p.scdn.co/mp3-preview/33566f97f8dcd045d7e6ac297f96dfebb8966d1b","d":"All Out 70s","u":0},{"id":"07q0QVgO56EorrSGHC48y3","y":1979,"a":"KISS","t":"I Was Made For Lovin' You","p":"https://p.scdn.co/mp3-preview/b1b157ab314c7b457e21318a7035c6a44555f1b7","d":"All Out 70s","u":0},{"id":"5e9TFTbltYBg2xThimr0rU","y":1977,"a":"Fleetwood Mac","t":"The Chain","p":"https://p.scdn.co/mp3-preview/9cd01344e96f8dfaf0fb47fbb36d9da930daab2f","d":"All Out 70s","u":0},{"id":"46eu3SBuFCXWsPT39Yg3tJ","y":1979,"a":"Michael Jackson","t":"Don't Stop 'Til You Get Enough","p":"https://p.scdn.co/mp3-preview/4cfc5831a30fb9f86107637914818fcf844ddbf5","d":"All Out 70s","u":0},{"id":"0GjEhVFGZW8afUYGChu3Rr","y":1976,"a":"ABBA","t":"Dancing Queen","p":"https://p.scdn.co/mp3-preview/1116076e3d1538852d6605ada1fd7130c8fc75a5","d":"All Out 70s","u":0},{"id":"37Tmv4NnfQeb0ZgUC4fOJj","y":1978,"a":"Dire Straits","t":"Sultans Of Swing","p":"https://p.scdn.co/mp3-preview/7a632817bbc6659ff64c07b44c86eaca66ef78ba","d":"All Out 70s","u":0},{"id":"54eZmuggBFJbV7k248bTTt","y":1971,"a":"America, George Martin","t":"A Horse with No Name","p":"https://p.scdn.co/mp3-preview/00137d4f947b06e8e1bc5242510e74fdf231e318","d":"All Out 70s","u":0},{"id":"5ihS6UUlyQAfmp48eSkxuQ","y":1975,"a":"Fleetwood Mac","t":"Landslide","p":"https://p.scdn.co/mp3-preview/c56024c487393715da130f026ba98a4a529a46e0","d":"All Out 70s","u":0},{"id":"3gdewACMIVMEWVbyb8O9sY","y":1972,"a":"Elton John","t":"Rocket Man (I Think It's Going To Be A Long, Long Time)","p":"https://p.scdn.co/mp3-preview/c7316d016815fab0bb5ecb309da33e57d4da69c5","d":"All Out 70s","u":0},{"id":"1QFh8OH1e78dGd3VyJZCAC","y":1979,"a":"The Cure","t":"Boys Don't Cry","p":"https://p.scdn.co/mp3-preview/b028a7c3da10ef27d733cfbb4a279ddc65adfd21","d":"All Out 70s","u":0},{"id":"3vkQ5DAB1qQMYO4Mr9zJN6","y":1979,"a":"ABBA","t":"Gimme! Gimme! Gimme! (A Man After Midnight)","p":"https://p.scdn.co/mp3-preview/02603b1ac0f95d780cdda0f09ed9c19cdb53089f","d":"All Out 70s","u":0},{"id":"4gMgiXfqyzZLMhsksGmbQV","y":1979,"a":"Pink Floyd","t":"Another Brick in the Wall, Pt. 2","p":"https://p.scdn.co/mp3-preview/15be707cab65755e58aed312578b9af0e09d3ad7","d":"All Out 70s","u":0},{"id":"1QEEqeFIZktqIpPI4jSVSF","y":1976,"a":"Boston","t":"More Than a Feeling","p":"https://p.scdn.co/mp3-preview/4e8704349932ecb754e3c03cdf3b1563309627a0","d":"All Out 70s","u":0},{"id":"2RlgNHKcydI9sayD2Df2xp","y":1977,"a":"Electric Light Orchestra","t":"Mr. Blue Sky","p":"https://p.scdn.co/mp3-preview/686df25e650b454433fda8beedbdfd0140967c65","d":"All Out 70s","u":0},{"id":"5LxvwujISqiB8vpRYv887S","y":1969,"a":"The Jackson 5","t":"I Want You Back","p":"https://p.scdn.co/mp3-preview/504a5a3f9e28a41907c91d82a811017559e3c0d4","d":"All Out 70s","u":0},{"id":"7GVUmCP00eSsqc4tzj1sDD","y":1973,"a":"Redbone","t":"Come and Get Your Love","p":"https://p.scdn.co/mp3-preview/beb70a209af1e258ff3af3a01c92cc6a7295c7bb","d":"All Out 70s","u":0},{"id":"39lSeqnyjZJejRuaREfyLL","y":1982,"a":"Duran Duran","t":"Hungry Like the Wolf","p":"https://p.scdn.co/mp3-preview/2a75c1b7c9d5aa716edc8162b19da4d627e0be43","d":"All Out 80s","u":0},{"id":"7Ewz6bJ97vUqk5HdkvguFQ","y":1984,"a":"Bryan Adams","t":"Heaven","p":"https://p.scdn.co/mp3-preview/a02f96375ee67e1e572e9ff777a710f7e950a017","d":"All Out 80s","u":0},{"id":"37Q5anxoGWYdRsyeXkkNoI","y":1987,"a":"Belinda Carlisle","t":"Heaven Is A Place On Earth","p":"https://p.scdn.co/mp3-preview/b43b68444ab917902528fd8e591fabbed3a7058a","d":"All Out 80s","u":0},{"id":"2WfaOiMkCvy7F5fcp2zZ8L","y":1985,"a":"a-ha","t":"Take on Me","p":"https://p.scdn.co/mp3-preview/d1427dd0a300eeccfc53b99a2ebf3c664a67414a","d":"All Out 80s","u":0},{"id":"2v7ywbUzCgcVohHaKUcacV","y":1989,"a":"Madonna","t":"Like a Prayer","p":"https://p.scdn.co/mp3-preview/7a64405e927aaae772c70c3524dc6cb49310e71f","d":"All Out 80s","u":0},{"id":"37ZJ0p5Jm13JPevGcx4SkF","y":1986,"a":"Bon Jovi","t":"Livin' On A Prayer","p":"https://p.scdn.co/mp3-preview/2a84c209d6bfe17da820bbc28d1e610a5d304a53","d":"All Out 80s","u":0},{"id":"43eBgYRTmu5BJnCJDBU5Hb","y":1982,"a":"Duran Duran","t":"Rio","p":"https://p.scdn.co/mp3-preview/163654d63686d00116244a1ee2744143226b4fcf","d":"All Out 80s","u":0},{"id":"1OOtq8tRnDM8kG2gqUPjAj","y":1982,"a":"Michael Jackson","t":"Beat It","p":"https://p.scdn.co/mp3-preview/174b7bd06c6ddb87d25acec6afc731c6edc9db62","d":"All Out 80s","u":0},{"id":"3HCah9Waf9Jby9gLIWN4MI","y":1983,"a":"Billy Idol","t":"Eyes Without A Face","p":"https://p.scdn.co/mp3-preview/e13306f0bc025f751e09a4ba914a474aed1a8029","d":"All Out 80s","u":0},{"id":"2374M0fQpWi3dLnB54qaLX","y":1982,"a":"TOTO","t":"Africa","p":"https://p.scdn.co/mp3-preview/e7321b4ea1af32a9c622bc8ec3adcd0a0bb06b1e","d":"All Out 80s","u":0},{"id":"4tcauy2xyIv1q0ckvQmc4H","y":1984,"a":"Madonna","t":"Material Girl","p":"https://p.scdn.co/mp3-preview/a5760cb89cbbd16abd3f4756ae59a4834671b2aa","d":"All Out 80s","u":0},{"id":"3oEkrIfXfSh9zGnE7eBzSV","y":1980,"a":"ABBA","t":"The Winner Takes It All","p":"https://p.scdn.co/mp3-preview/a5c0b3c58f991b2b1f492ddb59223bb561a9a787","d":"All Out 80s","u":0},{"id":"5Hyr47BBGpvOfcykSCcaw9","y":1984,"a":"Bonnie Tyler","t":"Holding Out for a Hero - From \"Footloose\" Soundtrack","p":"https://p.scdn.co/mp3-preview/e0e159fbfdde5340f891d688061ccfd08ff1cdab","d":"All Out 80s","u":0},{"id":"08mG3Y1vljYA6bvDt4Wqkj","y":1980,"a":"AC/DC","t":"Back In Black","p":"https://p.scdn.co/mp3-preview/41d043fd2287a7e5ba775d131ccc2b44d83c63ce","d":"All Out 80s","u":0},{"id":"4cgjA7B4fJBHyB9Ya2bu0t","y":1982,"a":"Michael Jackson","t":"Human Nature","p":"https://p.scdn.co/mp3-preview/e46a52da66fa7aeff958211ff2b193dcc810c07b","d":"All Out 80s","u":0},{"id":"1JLn8RhQzHz3qDqsChcmBl","y":1984,"a":"Foreigner","t":"I Want to Know What Love Is","p":"https://p.scdn.co/mp3-preview/23f9b7ad0a9008aca1017cce9b5ba375b322ac8b","d":"All Out 80s","u":0},{"id":"1NCuYqMc8hKMb4cpNTcJbD","y":1989,"a":"Phil Collins","t":"Another Day in Paradise","p":"https://p.scdn.co/mp3-preview/6e86a5698f1165e5ffa7a537e4f19018e0e10eb4","d":"All Out 80s","u":0},{"id":"7wuJGgpTNzbUyn26IOY6rj","y":1983,"a":"Bonnie Tyler","t":"Total Eclipse of the Heart","p":"https://p.scdn.co/mp3-preview/42af1cbc20498d5e7de081f39b218ab035c9a57a","d":"All Out 80s","u":0},{"id":"2tUBqZG2AbRi7Q0BIrVrEj","y":1987,"a":"Whitney Houston","t":"I Wanna Dance with Somebody (Who Loves Me)","p":"https://p.scdn.co/mp3-preview/6d13b049b24af1bef77aa4d366c088c316ca1b65","d":"All Out 80s","u":0},{"id":"7j74lucZ59vqN67Ipe2ZcY","y":1982,"a":"Daryl Hall & John Oates","t":"Maneater","p":"https://p.scdn.co/mp3-preview/d689e007e59681c1520d7492aa605e3e5073661d","d":"All Out 80s","u":0},{"id":"5EQzuYfTZt7B2LqlvTF49l","y":1996,"a":"Céline Dion","t":"It's All Coming Back to Me Now","p":"https://p.scdn.co/mp3-preview/90b551f65e376f64a9759bcbc97163cb5b268a18","d":"All Out 90s","u":0},{"id":"27QvYgBk0CHOVHthWnkuWt","y":1990,"a":"Madonna","t":"Vogue","p":"https://p.scdn.co/mp3-preview/d818df7d556df0f234539f8c81bb212b5a71c357","d":"All Out 90s","u":0},{"id":"7aQjPecQdIuNd1sz3KCDhD","y":1996,"a":"The Cardigans","t":"Lovefool","p":"https://p.scdn.co/mp3-preview/f548f1a669b14992fc5d1c2339f8eb114c175f3c","d":"All Out 90s","u":0},{"id":"1d6KS9GH06JAd19uiBy9IE","y":1995,"a":"Alanis Morissette","t":"Ironic","p":"https://p.scdn.co/mp3-preview/8d47a6af92173911fd7a688d66a3b5ad6c79a25d","d":"All Out 90s","u":0},{"id":"2goLsvvODILDzeeiT4dAoR","y":1998,"a":"Cher","t":"Believe","p":"https://p.scdn.co/mp3-preview/4d1118af5a493275e5c7522aaa26faa34b72d828","d":"All Out 90s","u":0},{"id":"11mwFrKvLXCbcVGNxffGyP","y":1999,"a":"Christina Aguilera","t":"Genie In a Bottle","p":"https://p.scdn.co/mp3-preview/06d1b4ae1b631b29bbfd8b9a66a37f18dd73713a","d":"All Out 90s","u":0},{"id":"0TxXEbxn52XsuAhxb6VFZw","y":1998,"a":"Faith Hill","t":"This Kiss","p":"https://p.scdn.co/mp3-preview/19a30534184c493975bfb6bff3a60fdafc27f272","d":"All Out 90s","u":0},{"id":"1Je1IMUlBXcx1Fz0WE7oPT","y":1996,"a":"Spice Girls","t":"Wannabe","p":"https://p.scdn.co/mp3-preview/4f557870cbdb569a7c99a62df97f71358d3b8da3","d":"All Out 90s","u":0},{"id":"6Qyc6fS4DsZjB2mRW9DsQs","y":1998,"a":"The Goo Goo Dolls","t":"Iris","p":"https://p.scdn.co/mp3-preview/30e2a899a94a089d5c341b782b00aa802fd87610","d":"All Out 90s","u":0},{"id":"6qspW4YKycviDFjHBOaqUY","y":1994,"a":"TLC","t":"Waterfalls","p":"https://p.scdn.co/mp3-preview/ff22b8293acc52010d8532be5415348c9ed78756","d":"All Out 90s","u":0},{"id":"3MjUtNVVq3C8Fn0MP3zhXa","y":1998,"a":"Britney Spears","t":"...Baby One More Time","p":"https://p.scdn.co/mp3-preview/c0aae2bf0864654b82c019dec09aa2622ebdb618","d":"All Out 90s","u":0},{"id":"1LzNfuep1bnAUR9skqdHCK","y":1993,"a":"Mazzy Star","t":"Fade Into You","p":"https://p.scdn.co/mp3-preview/0dcffaf83437720696060e3a836b91eb9f47bba3","d":"All Out 90s","u":0},{"id":"31AOj9sFz2gM0O3hMARRBx","y":1991,"a":"R.E.M.","t":"Losing My Religion","p":"https://p.scdn.co/mp3-preview/184d86f6c2b531830190011f00c5780fa7a2e1f2","d":"All Out 90s","u":0},{"id":"754kgU5rWscRTfvlsuEwFp","y":1997,"a":"Sixpence None The Richer","t":"Kiss Me","p":"https://p.scdn.co/mp3-preview/da67527d9724d5fa7cedd56ef3954c1caf73eb17","d":"All Out 90s","u":0},{"id":"1KGi9sZVMeszgZOWivFpxs","y":1999,"a":"TLC","t":"No Scrubs","p":"https://p.scdn.co/mp3-preview/87c4c3435b531616e2d642009a18eb711f87be4e","d":"All Out 90s","u":0},{"id":"57bgtoPSgt236HzfBOd8kj","y":1990,"a":"AC/DC","t":"Thunderstruck","p":"https://p.scdn.co/mp3-preview/276af4a4b527bd5b3cc8da208b6d19837f902c41","d":"All Out 90s","u":0},{"id":"48UPSzbZjgc449aqz8bxox","y":1999,"a":"Red Hot Chili Peppers","t":"Californication","p":"https://p.scdn.co/mp3-preview/0fd595c5b63db10f4a99683f8248ea5d13700683","d":"All Out 90s","u":0},{"id":"57iDDD9N9tTWe75x6qhStw","y":1997,"a":"The Verve","t":"Bitter Sweet Symphony","p":"https://p.scdn.co/mp3-preview/8b56a0a99ec6675ac20c4c9d69565897e510c491","d":"All Out 90s","u":0},{"id":"3YRCqOhFifThpSRFJ1VWFM","y":1991,"a":"Guns N' Roses","t":"November Rain","p":"https://p.scdn.co/mp3-preview/98deb9c370bbaa350be058b3470fbe3bc1e28d9d","d":"All Out 90s","u":0},{"id":"47BBI51FKFwOMlIiX6m8ya","y":1999,"a":"Backstreet Boys","t":"I Want It That Way","p":"https://p.scdn.co/mp3-preview/4eec31d974fd622ac7858affd9759f2017dd87e4","d":"All Out 90s","u":0},{"id":"6naxalmIoLFWR0siv8dnQQ","y":2000,"a":"Britney Spears","t":"Oops!...I Did It Again","p":"https://p.scdn.co/mp3-preview/66a5cf0f69b1bb1e8930821881b71756151c5f68","d":"All Out 2000s","u":0},{"id":"3850dYVgOFIXJh5U4BFEWH","y":2005,"a":"Madonna","t":"Hung Up","p":"https://p.scdn.co/mp3-preview/dffaf6d378f42c2ec6311d17fadc5fc26eb84bf8","d":"All Out 2000s","u":0},{"id":"3xrn9i8zhNZsTtcoWgQEAd","y":2003,"a":"Kelly Clarkson","t":"Since U Been Gone","p":"https://p.scdn.co/mp3-preview/2bbd88b6a46fd986e9e4057756bcf5d876f14cfa","d":"All Out 2000s","u":0},{"id":"0COqiPhxzoWICwFCS4eZcp","y":2003,"a":"Evanescence","t":"Bring Me To Life","p":"https://p.scdn.co/mp3-preview/d318a788a3a6a1ecb8cd0f1c924cef18832ff8d2","d":"All Out 2000s","u":0},{"id":"07K4GcCDSTiXUF5ssyTRUM","y":2006,"a":"Gwen Stefani, Akon","t":"The Sweet Escape","p":"https://p.scdn.co/mp3-preview/37e0640a2cad4165d6b9ecb7773cb0c6ec9d3fe2","d":"All Out 2000s","u":0},{"id":"7GbqE3MlkKosIaCvf50JRK","y":2001,"a":"Christina Aguilera, Lil' Kim, Mýa, P!nk","t":"Lady Marmalade - From \"Moulin Rouge\" Soundtrack","p":"https://p.scdn.co/mp3-preview/9f494c5cd504f6ed916f96bf9b701e2489bd96a1","d":"All Out 2000s","u":0},{"id":"3F9ByoUqu31xU0I3G5xfVg","y":2009,"a":"Black Eyed Peas","t":"Meet Me Halfway","p":"https://p.scdn.co/mp3-preview/6b7763e13fc62647845a304f025b5723f8867618","d":"All Out 2000s","u":0},{"id":"5QhBKPqsnX1uY9fZNaAtZg","y":2000,"a":"Britney Spears","t":"Stronger","p":"https://p.scdn.co/mp3-preview/095864c3856a1f104c11997c59c5e56cb7f2a10b","d":"All Out 2000s","u":0},{"id":"0ARK753YaiJbpLUk7z5yIM","y":2002,"a":"Nelly, Kelly Rowland","t":"Dilemma","p":"https://p.scdn.co/mp3-preview/166e4018942f444036157420ef0ba2cb804cc6e5","d":"All Out 2000s","u":0},{"id":"00Mb3DuaIH1kjrwOku9CGU","y":2002,"a":"Avril Lavigne","t":"Sk8er Boi","p":"https://p.scdn.co/mp3-preview/7891901b2270cc8ef724f64db5bb97be081329d6","d":"All Out 2000s","u":0},{"id":"3AJwUDP919kvQ9QcozQPxg","y":2000,"a":"Coldplay","t":"Yellow","p":"https://p.scdn.co/mp3-preview/c0d9119dc69cae75baf6463e21e43f433fdf5ff4","d":"All Out 2000s","u":0},{"id":"1oHClQEgDmmbcEx12Kc5nZ","y":2008,"a":"Madonna, Justin Timberlake, Timbaland","t":"4 Minutes (feat. Justin Timberlake & Timbaland)","p":"https://p.scdn.co/mp3-preview/580011f959840374a6d7b8ac35ee8ee2dd869d22","d":"All Out 2000s","u":0},{"id":"60a0Rd6pjrkxjPbaKzXjfq","y":2000,"a":"Linkin Park","t":"In the End","p":"https://p.scdn.co/mp3-preview/b5ee275ca337899f762b1c1883c11e24a04075b0","d":"All Out 2000s","u":0},{"id":"0d28khcov6AiegSCpG5TuT","y":2005,"a":"Gorillaz, De La Soul","t":"Feel Good Inc.","p":"https://p.scdn.co/mp3-preview/b13a1bb2d8a04132982a49b6efee933cc9d67c7e","d":"All Out 2000s","u":0},{"id":"5TRPicyLGbAF2LGBFbHGvO","y":2007,"a":"Kanye West, Dwele","t":"Flashing Lights","p":"https://p.scdn.co/mp3-preview/fbd46f2d5b764a86a8e883530054fb346d4c2d07","d":"All Out 2000s","u":0},{"id":"7lQ8MOhq6IN2w8EYcFNSUk","y":2002,"a":"Eminem","t":"Without Me","p":"https://p.scdn.co/mp3-preview/35fc7456c892c11867fe1513b92dc44e9664eaba","d":"All Out 2000s","u":0},{"id":"2gam98EZKrF9XuOkU13ApN","y":2006,"a":"Nelly Furtado, Timbaland","t":"Promiscuous","p":"https://p.scdn.co/mp3-preview/bc151048f2138d6cd93d690fcbd95227a85ef5b9","d":"All Out 2000s","u":0},{"id":"2nLtzopw4rPReszdYBJU6h","y":2003,"a":"Linkin Park","t":"Numb","p":"https://p.scdn.co/mp3-preview/d6d67b4f23b4865e07821f78c45a98035da95d61","d":"All Out 2000s","u":0},{"id":"2igwFfvr1OAGX9SKDCPBwO","y":2009,"a":"JAŸ-Z, Alicia Keys","t":"Empire State Of Mind","p":"https://p.scdn.co/mp3-preview/cfa4fdeeb114b731f020502ac19361de282cbbae","d":"All Out 2000s","u":0},{"id":"23EhTCPRTlLVM6VQUyh8bH","y":2000,"a":"Madonna","t":"Don't Tell Me","p":"https://p.scdn.co/mp3-preview/80d65ca88553dfb992023b35d7fa54dc27742f45","d":"All Out 2000s","u":0},{"id":"190jyVPHYjAqEaOGmMzdyk","y":2012,"a":"Justin Bieber, Nicki Minaj","t":"Beauty And A Beat","p":"https://p.scdn.co/mp3-preview/971940ae12e29dbfcd17d52a8cac3c0a650afae7","d":"All Out 2010s","u":0},{"id":"2QjOHCTQ1Jl3zawyYOpxh6","y":2012,"a":"The Neighbourhood","t":"Sweater Weather","p":"https://p.scdn.co/mp3-preview/877602f424a9dea277b13301ffc516f9fd1fbe7e","d":"All Out 2010s","u":0},{"id":"0RiRZpuVRbi7oqRdSMwhQY","y":2018,"a":"Post Malone, Swae Lee","t":"Sunflower - Spider-Man: Into the Spider-Verse","p":"https://p.scdn.co/mp3-preview/3c0788c6aba94192edcb497d9a02075bf76c5400","d":"All Out 2010s","u":0},{"id":"3QGsuHI8jO1Rx4JWLUh9jd","y":2016,"a":"Shawn Mendes","t":"Treat You Better","p":"https://p.scdn.co/mp3-preview/964acb3eecee3568fb10baf97d094b34887fb292","d":"All Out 2010s","u":0},{"id":"76hfruVvmfQbw0eYn1nmeC","y":2015,"a":"DNCE","t":"Cake By The Ocean","p":"https://p.scdn.co/mp3-preview/f42a9a2157e1b4653ffe9c54c3bb9357c293ead6","d":"All Out 2010s","u":0},{"id":"5Ohxk2dO5COHF1krpoPigN","y":2017,"a":"Harry Styles","t":"Sign of the Times","p":"https://p.scdn.co/mp3-preview/3f677086b8a90e1b9affde439d2ba55c77044799","d":"All Out 2010s","u":0},{"id":"7MXVkk9YMctZqd1Srtv4MB","y":2016,"a":"The Weeknd, Daft Punk","t":"Starboy","p":"https://p.scdn.co/mp3-preview/57c1238d183c40da3157c2892346f58445b1377c","d":"All Out 2010s","u":0},{"id":"3w3y8KPTfNeOKPiqUTakBh","y":2012,"a":"Bruno Mars","t":"Locked out of Heaven","p":"https://p.scdn.co/mp3-preview/5a0318e6c43964786d22b9431af35490e96cff3d","d":"All Out 2010s","u":0},{"id":"5FVd6KXrgO9B3JPmC8OPst","y":2013,"a":"Arctic Monkeys","t":"Do I Wanna Know?","p":"https://p.scdn.co/mp3-preview/006bc465fe3d1c04dae93a050eca9d402a7322b8","d":"All Out 2010s","u":0},{"id":"1zi7xx7UVEFkmKfv06H8x0","y":2016,"a":"Drake, Wizkid, Kyla","t":"One Dance","p":"https://p.scdn.co/mp3-preview/0ee5843f6060102ce4ac239c856c452439e3d9d2","d":"All Out 2010s","u":0},{"id":"0JXXNGljqupsJaZsgSbMZV","y":2010,"a":"Miguel","t":"Sure Thing","p":"https://p.scdn.co/mp3-preview/ac9e92e0be540fba0672949205955fe682862b3b","d":"All Out 2010s","u":0},{"id":"7qiZfU4dY1lWllzX7mPBI3","y":2015,"a":"Ed Sheeran","t":"Shape of You","p":"https://p.scdn.co/mp3-preview/7339548839a263fd721d01eb3364a848cad16fa7","d":"All Out 2010s","u":0},{"id":"0KKkJNfGyhkQ5aFogxQAPU","y":2016,"a":"Bruno Mars","t":"That's What I Like","p":"https://p.scdn.co/mp3-preview/93046e987d8c5bfdbeea2768ac1a8ecea17bd7e0","d":"All Out 2010s","u":0},{"id":"7KA4W4McWYRpgf0fWsJZWB","y":2015,"a":"Tyler, The Creator, Kali Uchis","t":"See You Again (feat. Kali Uchis)","p":"https://p.scdn.co/mp3-preview/c703198293891e3b276800ea6b187cf7951d3d7d","d":"All Out 2010s","u":0},{"id":"2nMeu6UenVvwUktBCpLMK9","y":2013,"a":"Lana Del Rey","t":"Young And Beautiful","p":"https://p.scdn.co/mp3-preview/6da9d2d9c70066c8052a8b4b0b66d3c447cdf33c","d":"All Out 2010s","u":0},{"id":"3GCdLUSnKSMJhs4Tj6CV3s","y":2018,"a":"Kendrick Lamar, SZA","t":"All The Stars (with SZA) - From \"Black Panther: The Album\"","p":"https://p.scdn.co/mp3-preview/330c6d6e5bfcc1bc831b6948b57ce9c98e7558bf","d":"All Out 2010s","u":0},{"id":"1rIKgCH4H52lrvDcz50hS8","y":2015,"a":"Zara Larsson","t":"Lush Life","p":"https://p.scdn.co/mp3-preview/aebd86e7d75964051459c1134f97b8f4cb6f98df","d":"All Out 2010s","u":0},{"id":"2tpWsVSb9UEmDRxAl1zhX1","y":2013,"a":"OneRepublic","t":"Counting Stars","p":"https://p.scdn.co/mp3-preview/6316f6cf12631da62c5b786421b25e66c3ab4ea6","d":"All Out 2010s","u":0},{"id":"6K4t31amVTZDgR3sKmwUJJ","y":2015,"a":"Tame Impala","t":"The Less I Know The Better","p":"https://p.scdn.co/mp3-preview/3ad63797e17bda6d46d081049c8c3710e3ab2797","d":"All Out 2010s","u":0},{"id":"0lYBSQXN6rCTvUZvg9S0lU","y":2016,"a":"DJ Snake, Justin Bieber","t":"Let Me Love You","p":"https://p.scdn.co/mp3-preview/7864c6e844bdf1438c355017ecab0daceccb82f9","d":"All Out 2010s","u":0}];
+const BY = new Map(DECK.map((s) => [s.id, s]));
+const $ = (q) => document.querySelector(q);
+const app = $('#app'), au = $('#au');
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const KEY = 'shnaton-game-3';
+const MAX_TOKENS = 5;
+
+let S = null;                      // the game; null = setup screen
+let setup = { names: ['', ''], goal: 10, levels: ['o', 'o'], decksOff: [], decadesOff: [] };
+let ui = { asking: null, quit: false, peek: null, buy: false, sheet: null, undo: null, anim: false, clearAsk: false };   // asking: null | 'who' (who challenges) | 'where' (challenger picks a place)
+let clipErrors = 0;
+ui.busy = false; ui.msg = ''; ui.paused = false;
+
+// ── Spotify: the music plays from your own Spotify, and Spotify tells the app which song it is ──
+const LS = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
+const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
+const SCOPE = 'user-read-currently-playing user-read-playback-state user-modify-playback-state';
+let clientId = LS.get('shnaton-client') || '';
+let tok = JSON.parse(LS.get('shnaton-token') || 'null');
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const b64 = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+// Spotify returns a login only to an https address, and the browser offers the hashing the login needs only there
+const SECURE = !!(window.isSecureContext && window.crypto && crypto.subtle);
+let authError = '';
+async function login() {
+  const inp = $('[data-client]');
+  if (inp) { clientId = inp.value.replace(/[^0-9a-z]/gi, ''); LS.set('shnaton-client', clientId); }
+  if (!/^[0-9a-f]{32}$/i.test(clientId)) {
+    ui.spMsg = 'ה־Client ID צריך להיות 32 תווים, ספרות ואותיות a עד f. מעתיקים אותו שוב מעמוד האפליקציה בספוטיפיי.';
+    return render();
+  }
+  try {
+    const v = b64(crypto.getRandomValues(new Uint8Array(48)));
+    LS.set('shnaton-verifier', v);
+    const challenge = b64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v))));
+    location.href = 'https://accounts.spotify.com/authorize?' + new URLSearchParams({ client_id: clientId, response_type: 'code', redirect_uri: REDIRECT, code_challenge_method: 'S256', code_challenge: challenge, scope: SCOPE });
+  } catch (e) { ui.spMsg = 'ההתחברות לא נפתחה (' + e.message + ').'; render(); }
+}
+async function token(params) {
+  const r = await fetch('https://accounts.spotify.com/api/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: clientId, ...params }) });
+  if (!r.ok) {
+    let why = {}; try { why = await r.json(); } catch (e) {}
+    authError = why.error_description || why.error || String(r.status);
+    tok = null; LS.set('shnaton-token', null); throw new Error('auth');
+  }
+  const j = await r.json();
+  tok = { a: j.access_token, r: j.refresh_token || (tok && tok.r), x: Date.now() + j.expires_in * 1000 - 60000 };
+  LS.set('shnaton-token', JSON.stringify(tok));
+}
+async function api(path, method) {
+  if (!tok) throw new Error('auth');
+  if (Date.now() > tok.x) await token({ grant_type: 'refresh_token', refresh_token: tok.r });
+  const r = await fetch('https://api.spotify.com/v1' + path, { method: method || 'GET', headers: { authorization: 'Bearer ' + tok.a } });
+  if (r.status === 401) { tok = null; LS.set('shnaton-token', null); throw new Error('auth'); }
+  return r;
+}
+async function nowPlaying() {
+  const r = await api('/me/player/currently-playing');
+  if (r.status === 204) return null;
+  if (!r.ok) throw new Error(String(r.status));
+  const j = await r.json(), it = j.item;
+  if (!it || it.type !== 'track') return null;
+  return { id: it.id, t: it.name, a: it.artists.map((a) => a.name).join(', '), y: Number(((it.album && it.album.release_date) || '').slice(0, 4)) || 0 };
+}
+const cleanTitle = (t) => t.replace(/\s+-\s+[^-]*(remaster|single version|album version|radio edit|mono|stereo)[^-]*$/i, '').replace(/\s*[([][^)\]]*remaster[^)\]]*[)\]]/gi, '').trim();
+const songKey = (t, a) => (cleanTitle(t) + '|' + a.split(', ')[0]).toLowerCase();
+// a song Spotify reports: the deck's card if it has one (its year was checked), else a card made on the spot
+function adopt(np) {
+  let s = BY.get(np.id) || DECK.find((d) => songKey(d.t, d.a) === songKey(np.t, np.a));
+  if (!s) { s = { id: np.id, y: np.y, a: np.a, t: cleanTitle(np.t), p: '', sp: 1 }; BY.set(s.id, s); (S.extra = S.extra || {})[s.id] = s; }
+  applyFix(s);
+  return s;
+}
+async function bind(skip) {
+  ui.busy = true; ui.msg = ''; ui.paused = false; render();
+  try {
+    for (let tries = 0; tries < 6 && !S.cur; tries++) {
+      if (skip) { try { await api('/me/player/next', 'POST'); } catch (e) { if (e.message === 'auth') throw e; } await wait(1100); }
+      const np = await nowPlaying();
+      if (!np) { ui.msg = 'לא מתנגן כלום בספוטיפיי. מפעילים את הפלייליסט ולוחצים סנכרון.'; break; }
+      const song = adopt(np);
+      if (S.used.includes(song.id)) { skip = true; continue; }
+      S.cur = song.id; S.used.push(song.id);
+    }
+    if (!S.cur && !ui.msg) ui.msg = 'השיר שמתנגן כבר היה במשחק. מעבירים שיר בספוטיפיי ולוחצים סנכרון.';
+  } catch (e) {
+    ui.msg = e.message === 'auth' ? 'החיבור לספוטיפיי פג. מסיימים את המשחק ומתחברים שוב במסך הפתיחה.' : 'ספוטיפיי לא עונה (' + e.message + '). מנסים סנכרון.';
+  }
+  if (S.cur && ui.buy) { buy(); reveal(); }
+  ui.buy = false; ui.busy = false; render();
+}                // remote audio does not load everywhere; after two misses stop trying
+
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+  Object.values((saved && saved.extra) || {}).forEach((x) => BY.set(x.id, x));
+  const ids = saved ? [...saved.deck, saved.cur, ...saved.players.flatMap((p) => p.cards)].filter(Boolean) : [];
+  if (saved && ids.every((id) => BY.has(id))) S = saved;
+} catch (e) {}
+const save = () => { try { S ? localStorage.setItem(KEY, JSON.stringify(S)) : localStorage.removeItem(KEY); } catch (e) {} };
+
+// ── levels, decks, decades, year corrections ──
+// A level belongs to a player, as in the original: players of different levels can share a game.
+const LEVELS = { o: { name: 'מקורי', tokens: 2 }, p: { name: 'פרו', tokens: 5 }, e: { name: 'מומחה', tokens: 3 } };
+const LEVEL_ORDER = ['o', 'p', 'e'];
+const lvl = (p) => (p && LEVELS[p.level] ? p.level : 'o');
+const dec = (y) => Math.floor(y / 10) * 10;
+const validYear = (v) => { const n = Number(String(v).trim()); return Number.isInteger(n) && n >= 1900 && n <= new Date().getFullYear() ? n : 0; };
+const toggle = (arr, v) => { const i = arr.indexOf(v); if (i < 0) arr.push(v); else arr.splice(i, 1); };
+
+// a year corrected during a game stays on this device (and is sent to the computer that serves the game) until songs.csv has it
+let fixes = {};
+try { fixes = JSON.parse(LS.get('shnaton-fixes') || '{}') || {}; } catch (e) { fixes = {}; }
+const applyFix = (s) => { if (s.y0 == null) s.y0 = s.y; s.y = (fixes[s.id] && fixes[s.id].y) || s.y0; };
+BY.forEach(applyFix);
+const byYear = (a, b) => BY.get(a).y - BY.get(b).y;
+let fixSynced = false;
+const pushFixes = () => { try { fetch('fixes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(fixes) }).then((r) => { fixSynced = r.ok; }, () => {}); } catch (e) {} };
+if (Object.keys(fixes).length) pushFixes();
+
+const DECKS = [...new Set(DECK.map((s) => s.d || ''))].filter(Boolean);
+const decades = () => [...new Set(DECK.map((s) => dec(s.y)))].sort((a, b) => a - b);
+const pool = () => DECK.filter((s) => !setup.decksOff.includes(s.d || '') && !setup.decadesOff.includes(dec(s.y)));
+const minPool = () => setup.names.length + 10;
+
+if (S) S.players.forEach((q) => q.cards.sort(byYear));
+
+// ── remembered between games, on this device ──
+try {
+  const st = JSON.parse(LS.get('shnaton-setup') || 'null');
+  if (st && Array.isArray(st.names) && st.names.length >= 2) {
+    const names = st.names.slice(0, 8).map(String);
+    setup = { names, goal: [5, 7, 10].includes(st.goal) ? st.goal : 10,
+      levels: names.map((n, i) => (LEVELS[(st.levels || [])[i]] ? st.levels[i] : 'o')),
+      decksOff: (Array.isArray(st.decksOff) ? st.decksOff : []).filter((d) => DECKS.includes(d)),
+      decadesOff: (Array.isArray(st.decadesOff) ? st.decadesOff : []).filter((d) => Number.isInteger(d)) };
+  }
+} catch (e) {}
+let pastGames = [];
+try { pastGames = JSON.parse(LS.get('shnaton-history') || '[]') || []; } catch (e) {}
+function logGame() {
+  pastGames.unshift({ d: Date.now(), goal: S.goal, w: S.winner == null ? null : S.players[S.winner].name, p: S.players.map((p) => ({ n: p.name, c: p.cards.length })) });
+  pastGames = pastGames.slice(0, 30);
+  LS.set('shnaton-history', JSON.stringify(pastGames));
+}
+
+// ── sound, vibration, screen ──
+let soundOn = LS.get('shnaton-sound') !== 'off';
+let actx = null;
+function tone(freqs, dur, type, gain) {
+  if (!soundOn) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    let t = actx.currentTime;
+    for (const f of freqs) {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = type; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + dur + 0.03);
+      t += dur * 0.8;
+    }
+  } catch (e) {}
+}
+const buzz = (pattern) => { if (soundOn) try { navigator.vibrate && navigator.vibrate(pattern); } catch (e) {} };
+const fx = {
+  ok: () => { tone([660, 880, 1320], 0.14, 'triangle', 0.13); buzz(40); },
+  no: () => { tone([220, 160], 0.24, 'sawtooth', 0.06); buzz([70, 50, 70]); },
+  win: () => { tone([523, 659, 784, 1047, 1319], 0.17, 'triangle', 0.14); buzz([60, 40, 60, 40, 180]); },
+  tap: () => tone([520], 0.06, 'sine', 0.06),
+};
+// a card was just turned over: play the flip, and the sound when the year shows
+function reveal() { ui.anim = true; const st = S.result.status; setTimeout(st === 'kept' ? fx.ok : st === 'ask' || st === 'ask-ch' ? fx.tap : fx.no, 560); }
+function gameOver() { logGame(); ui.anim = true; if (S.winner != null) setTimeout(fx.win, 250); restScreen(); }
+
+// keep the screen on during a game: the browser's own wake lock where it is offered (https), else a silent looping video
+let lock = null;
+const awake = $('#awake');
+async function keepAwake() {
+  try {
+    if ('wakeLock' in navigator) {
+      if (!lock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); }
+    } else if (awake.paused) await awake.play();
+  } catch (e) {}
+}
+function restScreen() { try { if (lock) lock.release(); awake.pause(); } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S && S.phase !== 'over') keepAwake(); });
+document.addEventListener('fullscreenchange', () => render());
+
+function undo() {
+  if (!ui.undo) return;
+  S = JSON.parse(ui.undo);
+  ui.undo = null; ui.sheet = null; ui.asking = null; ui.peek = null; ui.buy = false; ui.quit = false; ui.fix = false;
+  au.pause();
+  if (S.mode !== 'sp' && S.cur && (S.phase === 'listen' || S.phase === 'ready')) loadClip();
+}
+
+// ── rules ──
+const years = (p) => p.cards.map((id) => BY.get(id).y);
+const fits = (ys, slot, y) => (slot === 0 || ys[slot - 1] <= y) && (slot === ys.length || y <= ys[slot]);
+const insert = (p, id) => { p.cards.push(id); p.cards.sort((a, b) => BY.get(a).y - BY.get(b).y); };
+const cur = () => BY.get(S.cur);
+const me = () => S.players[S.turn];
+
+function start() {
+  const deck = (tok ? DECK : pool()).map((s) => s.id);
+  for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+  const players = setup.names.map((n, i) => {
+    const level = LEVELS[setup.levels[i]] ? setup.levels[i] : 'o';
+    return { name: n.trim() || 'שחקן ' + (i + 1), cards: [deck.pop()], tokens: LEVELS[level].tokens, level };
+  });
+  S = { players, goal: setup.goal, deck, turn: Math.floor(Math.random() * players.length), n: 0, cur: null, slot: null, guess: null, challenge: null, claim: false,
+    phase: 'ready', result: null, bonus: null, winner: null, tied: null, out: false, mode: tok ? 'sp' : 'deck', extra: {} };
+  S.used = players.map((p) => p.cards[0]);
+  ui.undo = null; ui.sheet = null; ui.peek = null;
+  LS.set('shnaton-setup', JSON.stringify(setup));
+  newTurn();
+}
+
+// a turn opens on the hand-over screen: nothing plays until the player says they are ready
+function newTurn() {
+  au.pause();
+  S.n++; S.slot = null; S.guess = null; S.challenge = null; S.claim = false; S.result = null; S.bonus = null; S.phase = 'ready'; S.cur = null;
+  ui.asking = null; ui.buy = false; ui.msg = ''; ui.fix = false;
+  if (S.mode === 'sp') return;
+  S.cur = S.deck.pop() || null;
+  if (!S.cur) return finish();
+  loadClip();
+}
+
+function loadClip() {
+  const s = S && S.cur && cur();
+  au.removeAttribute('src');
+  if (s && s.p && clipErrors < 2) { au.src = s.p; au.load(); }
+}
+const hasClip = () => !!(cur() && cur().p && clipErrors < 2 && !au.error && au.getAttribute('src'));
+const playClip = () => { if (hasClip()) au.play().then(render, () => { clipErrors = 9; render(); }); };
+
+function begin() {            // "ready": the song starts
+  S.phase = 'listen';
+  if (S.mode === 'sp') bind(S.n > 1); else playClip();
+}
+
+function swap() {             // one token: another song
+  me().tokens--; S.slot = null; S.guess = null; S.claim = false; au.pause();
+  if (S.mode === 'sp') { S.cur = null; bind(true); return; }
+  S.cur = S.deck.pop() || null;
+  if (!S.cur) return finish();
+  loadClip(); playClip();
+}
+
+function buy() {              // three tokens, before hearing the song: the card goes straight into the timeline
+  me().tokens -= 3;
+  S.result = { bought: true, names: null, ch: null }; S.phase = 'reveal';
+  settle();
+}
+
+const needsYear = (p) => lvl(p) === 'e';
+const yearHit = () => !!(S && S.result && !S.result.bought && lvl(me()) === 'o' && S.guess && S.guess === cur().y);
+const canFlip = () => S.slot != null && (!needsYear(me()) || !!S.guess)
+  && (!S.challenge || S.challenge.slot == null || !needsYear(S.players[S.challenge.p]) || !!S.challenge.guess);
+
+function flip() {
+  if (S.challenge) S.players[S.challenge.p].tokens--;     // a challenge costs its token whatever happens; Pro and Expert get it back if it succeeds
+  S.result = { names: null, ch: S.challenge ? { names: null } : null }; S.phase = 'reveal';
+  ui.fix = false;
+  settle();
+}
+
+// Works out where the card goes from what is known so far. It runs again after each answer on the reveal screen
+// and after a year correction, so it first takes back whatever it did the time before.
+//   Original: the right place keeps the card.
+//   Pro:      the right place, and artist and title said aloud before the flip.
+//   Expert:   the right place, artist and title, and the exact year.
+// A challenger is held to their own level, and takes the card only if the player in turn does not keep it.
+function settle() {
+  const r = S.result, p = me(), y = cur().y;
+  const c = S.challenge ? S.players[S.challenge.p] : null;
+  S.players.forEach((q) => { q.cards = q.cards.filter((id) => id !== S.cur); });
+  if (r.refunded) { c.tokens--; r.refunded = false; }
+  if (r.bought) { insert(p, S.cur); r.status = 'kept'; return; }
+  const ys = years(p), L = lvl(p);
+  r.pos = fits(ys, S.slot, y);
+  r.year = L !== 'e' || S.guess === y;
+  r.status = 'out';
+  if (r.pos && r.year) r.status = L === 'o' || r.names === true ? 'kept' : r.names == null ? 'ask' : 'out';
+  if (r.status === 'kept') { insert(p, S.cur); return; }
+  if (r.status === 'ask' || !c) return;
+  const CL = lvl(c);
+  r.ch.pos = fits(ys, S.challenge.slot, y);
+  r.ch.year = CL !== 'e' || S.challenge.guess === y;
+  if (!r.ch.pos || !r.ch.year) return;
+  r.status = CL === 'o' || r.ch.names === true ? 'stolen' : r.ch.names == null ? 'ask-ch' : 'out';
+  if (r.status === 'stolen') { insert(c, S.cur); if (CL !== 'o') { c.tokens++; r.refunded = true; } }
+}
+
+// the year on the card that was just turned over is wrong: correct it, remember it, and judge the turn again
+function fixYear(v) {
+  const s = cur(), y = validYear(v);
+  if (!y) return false;
+  if (y === s.y0) delete fixes[s.id]; else fixes[s.id] = { y, a: s.a, t: s.t };
+  LS.set('shnaton-fixes', JSON.stringify(fixes));
+  pushFixes();
+  applyFix(s);
+  S.players.forEach((q) => q.cards.sort(byYear));
+  settle();
+  ui.copied = false;
+  return true;
+}
+function clearFixes() {
+  fixes = {}; LS.set('shnaton-fixes', null);
+  BY.forEach(applyFix);
+  if (S) { S.players.forEach((q) => q.cards.sort(byYear)); if (S.phase === 'reveal') settle(); }
+}
+
+// the first timeline to reach the goal wins on the spot, as in the original rules
+function next() {
+  const r = S.result;
+  if (S.bonus === true && lvl(me()) === 'o') me().tokens = Math.min(MAX_TOKENS, me().tokens + 1);
+  if (yearHit()) me().tokens = Math.min(MAX_TOKENS, me().tokens + 1);
+  const got = r.status === 'stolen' ? S.challenge.p : r.status === 'kept' ? S.turn : null;
+  if (got != null && S.players[got].cards.length >= S.goal) { S.winner = got; S.phase = 'over'; au.pause(); gameOver(); return; }
+  S.turn = (S.turn + 1) % S.players.length;
+  newTurn();
+}
+
+// the deck ran out: the longest timeline wins, and an equal count is a draw
+function finish() {
+  const max = Math.max(...S.players.map((p) => p.cards.length));
+  const top = S.players.map((p, i) => i).filter((i) => S.players[i].cards.length === max);
+  S.winner = top.length === 1 ? top[0] : null; S.tied = top; S.out = true; S.phase = 'over'; gameOver();
+}
+
+// ── screens ──
+const decade = (y) => 'd' + (y < 1960 ? 1950 : Math.min(2020, Math.floor(y / 10) * 10));
+const coins = (n) => '●'.repeat(n);
+const tcard = (id, cls) => { const s = BY.get(id); return `<div class="tc ${decade(s.y)} ${cls || ''}"><span class="num">${s.y}</span><span><b dir="auto">${esc(s.a)}</b><i dir="auto">${esc(s.t)}</i></span></div>`; };
+const spotify = (id) => 'https://open.spotify.com/track/' + id;
+
+function viewFixes() {
+  const ids = Object.keys(fixes);
+  if (!ids.length) return '';
+  const lines = ids.map((id) => `${fixes[id].y},${fixes[id].a},${fixes[id].t},${id}`).join('\n');
+  return `<div class="box"><h2>תיקוני שנים · <span class="num">${ids.length}</span></h2>
+<p class="how">התיקונים שמורים במכשיר הזה.${fixSynced ? ' הם נשלחו גם למחשב שמגיש את המשחק, לקובץ fixes.txt; הרצה של node shnaton.mjs שם מכניסה אותם לחפיסה לתמיד.' : ''}</p>
+<textarea class="fixes" readonly dir="ltr" rows="${Math.min(6, ids.length + 1)}">${esc(lines)}</textarea>
+${ui.fixAsk
+    ? '<p class="hint" style="margin:0 0 8px">למחוק את כל התיקונים מהמכשיר הזה? השנים יחזרו למה שבחפיסה.</p><div class="row"><button class="btn small" data-act="fix-clear-yes">כן, למחוק</button><button class="btn ghost small" data-act="fix-clear-no">לא</button></div>'
+    : `<div class="row"><button class="btn ghost small" data-act="fix-copy">${ui.copied ? '✓ הועתק' : 'העתקה'}</button><button class="btn ghost small" data-act="fix-clear">מחיקת התיקונים</button></div>`}</div>`;
+}
+
+function viewSetup() {
+  const songs = pool(), unsure = songs.filter((s) => s.u && !fixes[s.id]).length;
+  const short = !tok && songs.length < minPool();
+  const offDecades = setup.decadesOff, all = decades();
+  const choose = tok ? '' : `<div class="box"><h2>אילו שירים במשחק</h2>
+${DECKS.length > 1 ? `<div class="chips">${DECKS.map((d, i) => `<button data-deck="${i}" class="${setup.decksOff.includes(d) ? '' : 'on'}">${esc(d)} · <span class="num">${DECK.filter((s) => s.d === d).length}</span></button>`).join('')}</div><h2 class="sub2">עשורים</h2>` : ''}
+<div class="chips">${all.map((d) => `<button data-dec="${d}" class="${offDecades.includes(d) ? '' : 'on'}"><span class="num">${d}</span></button>`).join('')}</div>
+<p class="${short ? 'warn' : 'how'}" style="margin:0">${short ? `נשארו רק ${songs.length} שירים. צריך לפחות ${minPool()}: מדליקים עוד חפיסה או עשור.` : `<b class="num">${songs.length}</b> שירים במשחק${unsure ? `, מתוכם <span class="num">${unsure}</span> עם שנה שלא אומתה מול מקור שני` : ''}.`}</p></div>`;
+  return `<div class="hero"><h1>שנת<span>ו</span>ן</h1><p>שומעים שיר, מנחשים איפה הוא על ציר הזמן</p></div>
+<div class="box"><h2>מי משחק, ובאיזו רמה</h2>
+${setup.names.map((n, i) => { const lv = LEVELS[setup.levels[i]] ? setup.levels[i] : 'o'; return `<div class="name"><input data-name="${i}" value="${esc(n)}" placeholder="שחקן או קבוצה ${i + 1}" maxlength="18" autocomplete="off"><button class="lvl l-${lv}" data-level="${i}" aria-label="רמה: ${LEVELS[lv].name}. לחיצה מחליפה">${LEVELS[lv].name}</button>${setup.names.length > 2 ? `<button data-del="${i}" aria-label="הסרה">×</button>` : ''}</div>`; }).join('')}
+<p class="how" style="margin:2px 0 10px">לחיצה על הרמה מחליפה אותה. <b>מקורי</b>: מקום נכון בציר. <b>פרו</b>: גם שם ומבצע. <b>מומחה</b>: גם שנה מדויקת. אפשר רמה שונה לכל שחקן.</p>
+${setup.names.length < 8 ? '<button class="btn ghost small" data-act="add">+ עוד שחקן</button>' : ''}</div>
+<div class="box"><h2>כמה קלפים לניצחון</h2><div class="seg">${[5, 7, 10].map((g) => `<button data-goal="${g}" class="${setup.goal === g ? 'on' : ''}">${g}</button>`).join('')}</div></div>
+${choose}
+<div class="box"><h2>ספוטיפיי</h2>${tok
+  ? '<p class="okline">✓ מחובר. שמים את הפלייליסט על ערבוב בספוטיפיי, והאפליקציה תדע מה מתנגן.</p><button class="btn ghost small" data-act="logout">ניתוק</button>'
+  : !SECURE
+  ? '<p class="how">חיבור לספוטיפיי אפשרי רק כשהמשחק נפתח בכתובת מאובטחת (https), והכתובת הזאת אינה כזאת. המשחק עובד גם בלי חיבור: האפליקציה שולפת קלף ומשמיעה קטע מהשיר.</p>'
+  : `<p class="how">רשות. חיבור חד־פעמי, כדי שספוטיפיי ידווח לאפליקציה איזה שיר מתנגן. ב־developer.spotify.com/dashboard יוצרים אפליקציה (Web API), ומדביקים בה את הכתובת הזאת כ־Redirect URI:</p><code>${esc(REDIRECT)}</code><p class="how">אחר כך מעתיקים מעמוד האפליקציה את ה־Client ID ומדביקים כאן. מי שמתחבר ואינו בעל האפליקציה צריך להופיע ב־User Management שלה. דילוג ועצירה מתוך המשחק דורשים פרימיום.</p><div class="name" style="margin-top:10px"><input data-client value="${esc(clientId)}" placeholder="Client ID" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false"></div>${ui.spMsg ? `<p class="warn">${esc(ui.spMsg)}</p>` : ''}<button class="btn ghost small" data-act="login">התחברות לספוטיפיי</button><p class="how" style="margin-top:10px">בלי חיבור המשחק עובד גם כן: האפליקציה שולפת קלף ומשמיעה קטע מהשיר.</p>`}</div>
+${viewPast()}${viewFixes()}<button class="btn" data-act="start" ${short ? 'disabled' : ''}>מתחילים${tok ? '' : ` · <span class="num">${songs.length}</span> שירים`}</button>
+<div class="box how" style="margin-top:14px"><ol>
+<li>ההגרלה קובעת מי מתחיל. הראשון שמגיע למספר הקלפים שנבחר מנצח.</li>
+<li>האפליקציה שולפת קלף ומשמיעה את השיר – בלי לגלות מה הוא.</li>
+<li>מי שתורו בוחר איפה השיר נכנס בציר הזמן שלו: <b>לפני, אחרי או בין</b> הקלפים.</li>
+<li>הופכים. במקום הנכון – הקלף נשאר. לא – הוא יוצא.</li>
+<li><span class="coin">●</span> אסימונים: ברמה המקורית מרוויחים אחד על שם ומבצע, ועוד אחד על הקלדת השנה המדויקת. אסימון מחליף שיר או מערער על הנחה של יריב; שלושה קונים קלף בלי לנחש, לפני ששומעים.</li>
+<li>שנה שגויה על קלף? מתקנים אותה מתחת לקלף שנחשף, והמהלך נשפט מחדש.</li>
+</ol></div>`;
+}
+
+function viewScores() {
+  return `<div class="scores">${S.players.map((p, i) => `<button class="chip ${i === S.turn && S.phase !== 'over' ? 'on' : ''}" data-peek="${i}" aria-label="הציר של ${esc(p.name)}"><i>${esc(p.name)} ‹</i><span class="num">${p.cards.length}<small>/${S.goal}</small></span><u>${coins(p.tokens)}</u>${lvl(p) === 'o' ? '' : `<em>${LEVELS[lvl(p)].name}</em>`}</button>`).join('')}</div>`;
+}
+
+function viewPeek() {
+  const p = S.players[ui.peek];
+  return `<div class="peek"><div><div class="top"><b>הציר של ${esc(p.name)}</b><button data-act="peek-close">סגירה</button></div>
+<p class="hint"><span class="num">${p.cards.length}/${S.goal}</span> קלפים · <span class="coin">${coins(p.tokens) || '–'}</span></p>
+${p.cards.map((id) => tcard(id)).join('')}
+<button class="btn ghost" data-act="peek-close" style="margin-top:14px">חזרה למשחק</button></div></div>`;
+}
+
+function viewReady() {
+  const p = me();
+  return `${viewTop()}${viewScores()}
+<div class="ready"><p>${S.n === 1 ? 'ההגרלה קבעה, מתחילים עם' : 'הטלפון עובר אל'}</p><h1>${esc(p.name)}</h1></div>
+${S.n === 1 ? '<p class="tip">לחיצה על שם בשורה שלמעלה מציגה את הציר של אותו שחקן. החוקים והתפריט נמצאים בפינה העליונה.</p>' : ''}
+<p class="q">הציר של ${esc(p.name)}<small>${p.cards.length} מתוך ${S.goal} קלפים</small></p>
+${p.cards.map((id) => tcard(id)).join('')}
+${ui.undo && S.n > 1 ? '<button class="linkbtn" data-act="undo">↩ טעות בתור הקודם? חוזרים אליו לתיקון</button>' : ''}
+<div class="dock"><div class="col">
+<button class="btn" data-act="go">▶ מוכנים, נגן את השיר</button>
+<button class="btn ghost small" data-act="buy-first" ${p.tokens < 3 ? 'disabled' : ''}>קלף בלי לנחש, במקום להאזין <span class="coin">●●●</span></button>
+</div></div>`;
+}
+
+function viewTop() {
+  return '<div class="top"><b>שנתון</b><span><button data-act="rules">חוקים</button> · <button data-act="menu">תפריט</button></span></div>';
+}
+
+function viewRules() {
+  return `<div class="rules">
+<h3>המטרה</h3>
+<p>לבנות ציר זמן של שירים. מי שמגיע ראשון ל־${S.goal} קלפים בציר שלו מנצח מיד.</p>
+<h3>תור</h3>
+<ol>
+<li>לוחצים "מוכנים" והשיר מתנגן, בלי שם.</li>
+<li>בוחרים איפה השיר נכנס בציר: לפני קלף, אחריו או בין שניים.</li>
+<li>לוחצים "הופכים". שנה במקום הנכון: הקלף נשאר בציר. לא: הוא יוצא מהמשחק.</li>
+</ol>
+<p>שנה זהה לקלף שכן נחשבת נכונה משני צדיו.</p>
+<h3>אסימונים <span class="coin">●</span></h3>
+<p>ברמה המקורית מתחילים עם שניים, ואי אפשר להחזיק יותר מ־${MAX_TOKENS}.</p>
+<ul>
+<li><b>מרוויחים</b> (ברמה המקורית בלבד) אסימון כשאומרים בקול את שם השיר ואת המבצע לפני ההיפוך, ושניהם נכונים.</li>
+<li><b>שנה מדויקת</b> (ברמה המקורית): מקלידים את השנה לפני ההיפוך. קליעה בול שווה אסימון נוסף.</li>
+<li><b>שיר אחר:</b> אסימון אחד מחליף את השיר בתורך.</li>
+<li><b>ערעור:</b> בתור של היריב, אחרי שבחר מקום ולפני ההיפוך. משלמים אסימון ובוחרים מקום אחר. אם היריב טעה והמקום שלכם נכון, הקלף עובר לציר שלכם. האסימון לא חוזר.</li>
+<li><b>קלף בלי לנחש:</b> שלושה אסימונים, לפני ששומעים את השיר. הקלף נכנס ישר לציר.</li>
+</ul>
+<h3>רמות</h3>
+<p>לכל שחקן רמה משלו, ואפשר לשלב רמות באותו משחק.</p>
+<ul>
+<li><b>מקורי:</b> מקום נכון בציר שומר את הקלף. מתחילים עם 2 אסימונים ומרוויחים עוד על שם ומבצע.</li>
+<li><b>פרו:</b> הקלף נשאר רק אם המקום נכון וגם נאמרו שם השיר והמבצע. מתחילים עם 5 אסימונים ולא מרוויחים עוד.</li>
+<li><b>מומחה:</b> מקום נכון, שם ומבצע, וגם השנה המדויקת. מתחילים עם 3 אסימונים ולא מרוויחים עוד.</li>
+</ul>
+<p>מי שמערער נבחן לפי הרמה שלו. ערעור מוצלח של שחקן פרו או מומחה מחזיר לו את האסימון.</p>
+<h3>שכחנו לסמן</h3>
+<p>אם נאמרו שם ומבצע ולא סומנו, מתקנים במסך הקלף שנחשף. אם כבר עברתם תור, במסך העברת הטלפון יש "חוזרים לתור הקודם".</p>
+<h3>שנה שגויה</h3>
+<p>אם השנה שעל הקלף שגויה, לוחצים "השנה שגויה?" מתחת לקלף שנחשף ומתקנים. המהלך נשפט מחדש, והתיקון נשמר.</p>
+<h3>סוף המשחק</h3>
+<p>אם החפיסה נגמרת לפני שמישהו הגיע ליעד, מנצח הציר הארוך יותר. שוויון הוא תיקו.</p>
+</div>`;
+}
+
+function viewSheet() {
+  const close = '<button data-act="sheet-close">סגירה</button>';
+  if (ui.sheet === 'rules') return `<div class="peek"><div><div class="top"><b>חוקי המשחק</b>${close}</div>${viewRules()}<button class="btn ghost" data-act="sheet-close" style="margin-top:16px">חזרה למשחק</button></div></div>`;
+  const canFull = !!document.documentElement.requestFullscreen, full = !!document.fullscreenElement;
+  return `<div class="peek"><div><div class="top"><b>תפריט</b>${close}</div>
+<button class="btn ghost" data-act="undo" ${ui.undo ? '' : 'disabled'}>↩ ביטול המהלך האחרון</button>
+<p class="hint">מחזיר צעד אחד אחורה: היפוך, קנייה, החלפת שיר או מעבר תור.</p>
+<div class="box" style="margin-top:14px"><h2>תיקון אסימונים</h2>
+${S.players.map((p, i) => `<div class="tokrow"><b>${esc(p.name)}</b><button data-tok="${i}:-1" ${p.tokens <= 0 ? 'disabled' : ''} aria-label="פחות">−</button><span class="coin">${coins(p.tokens) || '0'}</span><button data-tok="${i}:1" ${p.tokens >= MAX_TOKENS ? 'disabled' : ''} aria-label="יותר">+</button></div>`).join('')}</div>
+${viewFixes()}<button class="btn ghost" data-act="sound">צלילים ורטט: ${soundOn ? 'פועלים' : 'כבויים'}</button>
+${canFull ? `<button class="btn ghost" data-act="full" style="margin-top:8px">${full ? 'יציאה ממסך מלא' : 'מסך מלא'}</button>` : ''}
+<div style="margin-top:22px">${ui.quit
+    ? '<p class="hint" style="margin-bottom:8px">לסיים את המשחק הנוכחי? הוא לא יישמר.</p><div class="row"><button class="btn small" data-act="quit-yes">כן, לסיים</button><button class="btn ghost small" data-act="quit-no">לא</button></div>'
+    : '<button class="btn ghost" data-act="quit">לסיים את המשחק</button>'}</div>
+<button class="btn ghost" data-act="sheet-close" style="margin-top:8px">חזרה למשחק</button></div></div>`;
+}
+
+function viewPast() {
+  if (!pastGames.length) return '';
+  const day = (ms) => { const d = new Date(ms); return d.getDate() + '.' + (d.getMonth() + 1); };
+  const wins = {};
+  pastGames.forEach((g) => { if (g.w != null) wins[g.w] = (wins[g.w] || 0) + 1; });
+  const tally = Object.entries(wins).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([n, c]) => `${esc(n)} <b class="num">${c}</b>`).join(' · ');
+  return `<div class="box"><h2>משחקים קודמים</h2>
+${tally ? `<p class="past tally">ניצחונות: ${tally}</p>` : ''}
+${pastGames.slice(0, 5).map((g) => `<p class="past"><span class="num when">${day(g.d)}</span>${g.p.map((x) => `<span class="${x.n === g.w ? 'won' : ''}">${esc(x.n)} <b class="num">${x.c}</b></span>`).join(' : ')}${g.w == null ? ' · תיקו' : ''}</p>`).join('')}
+${ui.clearAsk
+    ? '<div class="row" style="margin-top:10px"><button class="btn small" data-act="past-clear-yes">כן, למחוק</button><button class="btn ghost small" data-act="past-clear-no">לא</button></div>'
+    : '<button class="btn ghost small" data-act="past-clear" style="margin-top:10px">מחיקת ההיסטוריה</button>'}</div>`;
+}
+
+function confetti() {
+  if (!ui.anim) return '';
+  const colors = ['#ff4f8b', '#ffd166', '#3ddc97', '#6d9bff', '#c2410c', '#be185d', '#0f766e', '#6d28d9'];
+  return `<div class="confetti">${Array.from({ length: 54 }, (_, i) => `<i style="left:${(i * 37) % 100}%;background:${colors[i % colors.length]};animation-delay:${((i % 13) * 0.11).toFixed(2)}s;animation-duration:${(2.3 + (i % 5) * 0.4).toFixed(1)}s"></i>`).join('')}</div>`;
+}
+
+function viewTimeline(p, pick) {
+  const ys = years(p), n = ys.length;
+  const label = (i) => (i === 0 ? `לפני ${ys[0]}` : i === n ? `אחרי ${ys[n - 1]}` : `בין ${ys[i - 1]} ל־${ys[i]}`);
+  let h = '';
+  for (let i = 0; i <= n; i++) {
+    const mine = S.slot === i, theirs = S.challenge && S.challenge.slot === i;
+    const cls = mine ? 'on' : theirs ? 'ch' : '';
+    const text = mine ? `השיר כאן · ${label(i)}` : theirs ? `${esc(S.players[S.challenge.p].name)} מערער: ${label(i)}` : label(i);
+    const off = (pick === 'where' && mine) || (!pick && S.challenge);
+    h += `<button class="slot ${cls}" data-slot="${i}" ${off ? 'disabled' : ''}><span dir="rtl">${text}</span></button>`;
+    if (i < n) h += tcard(p.cards[i]);
+  }
+  return h;
+}
+
+function viewListen() {
+  const p = me(), s = cur(), clip = hasClip(), sp = S.mode === 'sp', L = lvl(p);
+  const c = S.challenge ? S.players[S.challenge.p] : null, CL = c ? lvl(c) : 'o';
+  const player = sp
+    ? (ui.busy ? '<p class="hint">בודק מה מתנגן…</p>'
+      : s ? `<p class="live">השיר מתנגן בספוטיפיי</p><p class="hint">מקשיבים ובוחרים מקום בציר. השם נחשף רק כשהופכים.</p><div class="acts"><button data-act="pp">${ui.paused ? 'המשך ניגון' : 'עצירה'}</button><button data-act="sync">סנכרון מחדש</button></div>`
+      : `<p class="warn">${ui.msg || 'לוחצים סנכרון כדי לבדוק מה מתנגן.'}</p><button class="btn small" data-act="sync">סנכרון</button>`)
+    : clip
+    ? `<button class="play ${au.paused ? '' : 'on'}" data-act="play" aria-label="נגן">${au.paused ? '▶' : '❚❚'}</button><div class="bar"><div id="prog"></div></div><p class="hint">קטע של חצי דקה מהשיר, חוזר על עצמו עד התור הבא.</p>`
+    : `<a class="btn" href="${s ? spotify(s.id) : '#'}" target="_blank" rel="noopener">▶ לנגן בספוטיפיי</a><p class="hint">מי שלא בתור לוחץ, מנגן ומחזיק את המסך מוסתר: שם השיר מופיע בספוטיפיי. אחר כך חוזרים לכאן.</p>`;
+  let body;
+  if (ui.asking === 'who') {
+    const others = S.players.map((q, i) => ({ q, i })).filter((o) => o.i !== S.turn && o.q.tokens > 0);
+    body = `<div class="sheet"><h2>מי מערער? <span class="coin">●</span></h2>${others.map((o) => `<button class="btn ghost" data-who="${o.i}">${esc(o.q.name)}</button>`).join('')}<button class="btn ghost small" data-act="ask-cancel">ביטול</button></div>`;
+  } else {
+    const extra = CL === 'o' ? '' : ` ברמת ${LEVELS[CL].name} צריך גם לומר בקול שם ומבצע${CL === 'e' ? ' ולכתוב את השנה המדויקת' : ''}, וערעור שמצליח מחזיר את האסימון.`;
+    const head = ui.asking === 'where'
+      ? `<p class="q">ערעור של ${esc(c.name)} <span class="coin">●</span><small>בוחרים מקום אחר בציר של ${esc(p.name)}. אם ההנחה של ${esc(p.name)} שגויה והמקום הזה נכון, הקלף עובר אל ${esc(c.name)}.${extra}</small></p><button class="btn ghost small" data-act="ask-cancel" style="margin-bottom:8px">ביטול הערעור</button>`
+      : `<p class="q">איפה השיר בציר הזמן?<small>הציר של ${esc(p.name)} · ${p.cards.length} קלפים</small></p>${S.n <= S.players.length ? '<p class="tip">לוחצים על המקום שבו השיר נכנס. אפשר לשנות עד שלוחצים "הופכים".</p>' : ''}`;
+    body = head + viewTimeline(p, ui.asking);
+  }
+  const yearBox = (who, title, val, note) => `<label class="yearin"><span>${title}<small>${note}</small></span><input data-guess="${who}" value="${val || ''}" inputmode="numeric" maxlength="4" placeholder="שנה" autocomplete="off" aria-label="${title}"></label>`;
+  const guesses = ui.asking || !s ? ''
+    : (L === 'e' ? yearBox('me', `${esc(p.name)}: השנה המדויקת`, S.guess, 'ברמת מומחה הקלף נשאר רק עם השנה המדויקת. כותבים לפני ההיפוך.')
+      : L === 'o' ? yearBox('me', `${esc(p.name)}: יודעים את השנה המדויקת?`, S.guess, 'רשות. מקלידים לפני ההיפוך, וקליעה בול שווה אסימון נוסף.') : '')
+    + (c && S.challenge.slot != null && CL === 'e' ? yearBox('ch', `${esc(c.name)}: השנה המדויקת`, S.challenge.guess, 'ערעור ברמת מומחה דורש גם את השנה המדויקת.') : '');
+  const canChallenge = S.players.some((q, i) => i !== S.turn && q.tokens > 0);
+  const dock = S.slot == null || ui.asking || !s ? '' : `<div class="dock"><div>
+<button class="btn" data-act="flip" ${canFlip() ? '' : 'disabled'}>הופכים</button>
+${S.challenge ? '<button class="btn ghost" data-act="unchallenge">בלי ערעור</button>' : `<button class="btn ghost" data-act="ask" ${canChallenge ? '' : 'disabled'}>ערעור <span class="coin">●</span></button>`}
+</div></div>`;
+  const levelHint = L === 'o' ? 'מזהים את השיר? אומרים בקול שם ומבצע ומסמנים, לפני ההיפוך. תשובה נכונה שווה אסימון.'
+    : L === 'p' ? 'רמת פרו: הקלף נשאר רק אם המקום נכון וגם נאמרו בקול שם השיר והמבצע, לפני ההיפוך.'
+    : 'רמת מומחה: הקלף נשאר רק אם המקום נכון, נאמרו בקול שם השיר והמבצע, ונכתבה השנה המדויקת. הכול לפני ההיפוך.';
+  return `${viewTop()}${viewScores()}
+<p class="turn">התור של<b>${esc(p.name)}</b></p>
+<div class="deckcard">${player}
+<div class="acts"><button data-act="skip" ${p.tokens < 1 || (!sp && !S.deck.length) || S.challenge || ui.busy ? 'disabled' : ''}>שיר אחר <span class="coin">●</span></button>${L === 'o' ? `<button data-act="claim" class="${S.claim ? 'on' : ''}" ${!s || S.challenge ? 'disabled' : ''}>${S.claim ? '✓ נאמרו שם ומבצע' : 'אומרים שם ומבצע'}</button>` : ''}</div>
+<p class="hint">${levelHint}</p></div>
+${guesses}${body}${dock}`;
+}
+
+function viewReveal() {
+  const p = me(), s = cur(), r = S.result, a = ui.anim, L = lvl(p), st = r.status;
+  const c = S.challenge ? S.players[S.challenge.p] : null, CL = c ? lvl(c) : 'o';
+  const pn = esc(p.name), cn = c ? esc(c.name) : '';
+  const why = !r.pos ? 'המקום בציר לא נכון' : !r.year ? `השנה שנכתבה, <span class="num">${S.guess}</span>, אינה השנה המדויקת` : 'שם השיר והמבצע לא נאמרו נכון';
+  const chWhy = !c || st !== 'out' ? '' : !r.ch.pos ? ` הערעור של ${cn} לא הצליח: גם המקום השני לא נכון.`
+    : !r.ch.year ? ` הערעור של ${cn} לא הצליח: השנה שנכתבה, <span class="num">${S.challenge.guess}</span>, אינה מדויקת.`
+    : ` הערעור של ${cn} לא הצליח: שם השיר והמבצע לא נאמרו נכון.`;
+  const verdict = r.bought ? ['ok', 'נקנה', `הקלף נכנס לציר של ${pn} בלי ניחוש`]
+    : st === 'kept' ? ['ok', 'בול!', `הקלף נשאר בציר של ${pn}`]
+    : st === 'ask' ? ['ok', 'המקום נכון', `${L === 'e' ? 'גם השנה מדויקת. ' : ''}נשאר לאשר שם ומבצע`]
+    : st === 'ask-ch' ? ['no', r.pos ? 'לא הפעם' : 'לא שם', `${why}. המקום של ${cn} נכון, נשאר לאשר שם ומבצע`]
+    : st === 'stolen' ? ['no', r.pos ? 'לא הפעם' : 'לא שם', `${why}. הערעור הצליח: הקלף עובר לציר של ${cn}${r.refunded ? ', והאסימון חוזר' : ''}`]
+    : ['no', r.pos ? 'לא הפעם' : 'לא שם', `${why}. הקלף יוצא מהמשחק.${chWhy}`];
+  const shown = st === 'stolen' ? c : p;
+  const yesNo = (title, yes, no, val) => `<div class="sheet"><h2>${title}</h2><div class="row"><button class="btn small ${val === true ? 'gold' : 'ghost'}" data-act="${yes}">${val === true ? '✓ ' : ''}נכון</button><button class="btn small ghost ${val === false ? 'picked' : ''}" data-act="${no}">${val === false ? '✓ ' : ''}לא</button></div></div>`;
+  // Pro and Expert: artist and title decide whether the card stays, so the table confirms them here
+  const askMe = !r.bought && L !== 'o' && r.pos && r.year ? yesNo(`${pn}: שם השיר והמבצע נאמרו נכון, לפני ההיפוך?`, 'names-yes', 'names-no', r.names) : '';
+  const askCh = c && CL !== 'o' && st !== 'kept' && st !== 'ask' && r.ch.pos && r.ch.year ? yesNo(`${cn}: שם השיר והמבצע נאמרו נכון, לפני ההיפוך?`, 'ch-yes', 'ch-no', r.ch.names) : '';
+  // Original: artist and title are worth a token
+  const asks = S.claim && !r.bought && L === 'o', maxed = p.tokens >= MAX_TOKENS;
+  const claim = !asks ? ''
+    : maxed ? `<p class="hint center">ל${pn} כבר יש ${MAX_TOKENS} אסימונים, אי אפשר להרוויח עוד.</p>`
+    : `<div class="sheet"><h2>${pn}: שם השיר והמבצע נאמרו נכון?</h2><div class="row"><button class="btn small ${S.bonus === true ? 'gold' : 'ghost'}" data-act="bonus-yes">${S.bonus === true ? '✓ ' : ''}נכון · +<span class="coin">●</span></button><button class="btn small ghost ${S.bonus === false ? 'picked' : ''}" data-act="bonus-no">${S.bonus === false ? '✓ ' : ''}לא</button></div></div>`;
+  const late = !S.claim && !r.bought && L === 'o' && !maxed ? '<button class="linkbtn" data-act="claim-late">נאמרו שם ומבצע ושכחנו לסמן? מתקנים כאן</button>' : '';
+  // Original: the exact year, typed before the flip, is worth a token of its own
+  const yearLine = L !== 'o' || r.bought || !S.guess ? ''
+    : yearHit() ? `<p class="yearhit">השנה המדויקת!${maxed ? '' : ' +<span class="coin">●</span>'}</p>`
+    : `<p class="hint center">השנה שנכתבה: <span class="num">${S.guess}</span>. לא מדויק, אין אסימון על השנה.</p>`;
+  const waiting = st === 'ask' || st === 'ask-ch' || (asks && !maxed && S.bonus == null);
+  const note = fixes[s.id] ? `<p class="hint center">השנה תוקנה ביד. בחפיסה נרשם <span class="num">${s.y0}</span>.</p>`
+    : s.sp ? '<p class="hint center">השנה כפי שספוטיפיי מדווח. בהוצאה מחודשת היא עלולה להיות מאוחרת מהמקור.</p>'
+    : s.u ? '<p class="hint center">השנה של השיר הזה לא אומתה מול מקור שני.</p>' : '';
+  const fixer = ui.fix
+    ? `<div class="sheet"><h2>מה השנה הנכונה?</h2><div class="fixrow"><input data-fix value="${s.y}" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="השנה הנכונה"><button class="btn small" data-act="fix-save">שמירה</button><button class="btn ghost small" data-act="fix-cancel">ביטול</button></div><p class="hint">השנה שבה השיר יצא לראשונה. המהלך נשפט מחדש לפי התיקון, והתיקון נשמר גם למשחקים הבאים.</p></div>`
+    : '<button class="linkbtn" data-act="fix-open">השנה שגויה? מתקנים כאן</button>';
+  return `${viewTop()}${viewScores()}
+<p class="verdict ${verdict[0]} ${a ? 'late' : ''}">${verdict[1]}</p><p class="sub ${a ? 'late' : ''}">${verdict[2]}</p>
+<div class="flipwrap ${a ? 'go' : ''}"><div class="big ${decade(s.y)}"><b dir="auto">${esc(s.a)}</b><span class="num">${s.y}</span><i dir="auto">${esc(s.t)}</i><a href="${spotify(s.id)}" target="_blank" rel="noopener">לשיר המלא בספוטיפיי ↗</a></div>${a ? '<div class="cardback">?</div>' : ''}</div>
+${yearLine}${note}${fixer}
+${askMe}${askCh}${claim}${late}
+<p class="q">הציר של ${esc(shown.name)}</p>
+${shown.cards.map((id) => tcard(id, id === S.cur ? 'new' : '')).join('')}
+<div class="dock"><div><button class="btn" data-act="next" ${waiting ? 'disabled' : ''}>${waiting ? 'קודם עונים: שם ומבצע נכונים?' : 'הבא בתור'}</button></div></div>`;
+}
+
+function viewOver() {
+  const again = '<div class="dock"><div class="col"><button class="btn" data-act="rematch">משחק חוזר</button><button class="btn ghost small" data-act="again">מסך הפתיחה</button></div></div>';
+  if (S.winner == null) {
+    const tied = S.tied.map((i) => S.players[i]);
+    return `${viewScores()}<div class="win"><p>החפיסה נגמרה</p><h1>תיקו</h1><p>${tied.map((p) => esc(p.name)).join(' · ')} · <span class="num">${tied[0].cards.length}</span> קלפים לכל אחד</p></div>
+${tied.map((p) => `<p class="q">הציר של ${esc(p.name)}</p>${p.cards.map((id) => tcard(id)).join('')}`).join('')}${again}`;
+  }
+  const w = S.players[S.winner];
+  return `${confetti()}${viewScores()}<div class="win"><p>${S.out ? 'החפיסה נגמרה · ניצחון' : 'ניצחון'}</p><h1>${esc(w.name)}</h1><p><span class="num">${w.cards.length}</span> קלפים בציר</p></div>
+${w.cards.map((id) => tcard(id)).join('')}${again}`;
+}
+
+function render() {
+  save();
+  // a redraw while someone is typing a year (the clip's own events cause one) must not take the keyboard away
+  const f = document.activeElement, fd = f && f.dataset;
+  const keep = !fd ? null : fd.guess ? `[data-guess="${fd.guess}"]` : fd.fix != null ? '[data-fix]' : null;
+  const typed = keep ? f.value : '';
+  app.innerHTML = (!S ? viewSetup() : S.phase === 'over' ? viewOver() : S.phase === 'reveal' ? viewReveal() : S.phase === 'ready' ? viewReady() : viewListen())
+    + (S && ui.peek != null ? viewPeek() : '') + (S && ui.sheet ? viewSheet() : '');
+  if (keep) { const n = $(keep); if (n) { n.value = typed; n.focus(); } }
+  ui.anim = false;
+}
+
+// ── events ──
+app.addEventListener('input', (e) => {
+  const d = e.target.dataset;
+  if (d.name != null) setup.names[d.name] = e.target.value;
+  if (d.client != null) { clientId = e.target.value.replace(/[^0-9a-z]/gi, ''); LS.set('shnaton-client', clientId); }
+  if (d.guess && S) {
+    const y = validYear(e.target.value) || null;
+    if (d.guess === 'me') S.guess = y; else if (S.challenge) S.challenge.guess = y;
+    const b = $('[data-act=flip]'); if (b) b.disabled = !canFlip();
+    save();
+  }
+});
+
+app.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return;
+  const d = e.target.dataset || {};
+  if (d.fix != null) { const b = $('[data-act=fix-save]'); if (b) b.click(); } else if (d.guess) e.target.blur();
+});
+
+app.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-act],[data-slot],[data-who],[data-goal],[data-del],[data-peek],[data-tok],[data-level],[data-deck],[data-dec]');
+  if (!t || t.disabled) return;
+  const d = t.dataset;
+  const snap = () => { ui.undo = JSON.stringify(S); };   // one step back, for a tap that was a mistake
+  if (d.peek) ui.peek = +d.peek;
+  else if (d.tok) { const [i, by] = d.tok.split(':').map(Number); S.players[i].tokens = Math.max(0, Math.min(MAX_TOKENS, S.players[i].tokens + by)); }
+  else if (d.goal) setup.goal = +d.goal;
+  else if (d.level) { const i = +d.level; setup.levels[i] = LEVEL_ORDER[(LEVEL_ORDER.indexOf(setup.levels[i] || 'o') + 1) % LEVEL_ORDER.length]; }
+  else if (d.deck) toggle(setup.decksOff, DECKS[+d.deck]);
+  else if (d.dec) toggle(setup.decadesOff, +d.dec);
+  else if (d.del) { setup.names.splice(+d.del, 1); setup.levels.splice(+d.del, 1); }
+  else if (d.who) { S.challenge = { p: +d.who, slot: null }; ui.asking = 'where'; }
+  else if (d.slot) {
+    const i = +d.slot;
+    if (ui.asking === 'where') { S.challenge.slot = i; ui.asking = null; }
+    else S.slot = i;
+    fx.tap();
+  } else switch (d.act) {
+    case 'add': setup.names.push(''); setup.levels.push('o'); break;
+    case 'login': login(); return;
+    case 'logout': tok = null; LS.set('shnaton-token', null); break;
+    case 'sync': if (S.cur) { S.used = S.used.filter((id) => id !== S.cur); S.cur = null; } bind(false); return;
+    case 'pp': ui.paused = !ui.paused; api('/me/player/' + (ui.paused ? 'pause' : 'play'), 'PUT').catch(() => {}); break;
+    case 'start': start(); keepAwake(); window.scrollTo(0, 0); break;
+    case 'rematch': setup = { ...setup, names: S.players.map((p) => p.name), levels: S.players.map(lvl), goal: S.goal }; start(); keepAwake(); window.scrollTo(0, 0); break;
+    case 'go': begin(); keepAwake(); window.scrollTo(0, 0); break;
+    case 'peek-close': ui.peek = null; break;
+    case 'rules': ui.sheet = 'rules'; break;
+    case 'menu': ui.sheet = 'menu'; ui.quit = false; break;
+    case 'sheet-close': ui.sheet = null; ui.quit = false; break;
+    case 'undo': undo(); window.scrollTo(0, 0); break;
+    case 'sound': soundOn = !soundOn; LS.set('shnaton-sound', soundOn ? 'on' : 'off'); if (soundOn) fx.ok(); break;
+    case 'full': (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}); return;   // fullscreenchange redraws
+    case 'claim': S.claim = !S.claim; break;
+    case 'claim-late': S.claim = true; break;
+    case 'bonus-yes': S.bonus = true; break;
+    case 'bonus-no': S.bonus = false; break;
+    case 'names-yes': S.result.names = true; settle(); fx.ok(); break;
+    case 'names-no': S.result.names = false; settle(); fx.no(); break;
+    case 'ch-yes': S.result.ch.names = true; settle(); fx.ok(); break;
+    case 'ch-no': S.result.ch.names = false; settle(); fx.no(); break;
+    case 'fix-open': ui.fix = true; break;
+    case 'fix-cancel': ui.fix = false; break;
+    case 'fix-save': { const i = $('[data-fix]'); if (!i) return; if (!fixYear(i.value)) { i.style.borderColor = 'var(--bad)'; return; } ui.fix = false; break; }
+    case 'fix-copy': { const ta = $('textarea.fixes'); if (ta) { ta.focus(); ta.select(); try { ui.copied = document.execCommand('copy'); } catch (e) {} } break; }
+    case 'fix-clear': ui.fixAsk = true; break;
+    case 'fix-clear-no': ui.fixAsk = false; break;
+    case 'fix-clear-yes': clearFixes(); ui.fixAsk = false; ui.copied = false; break;
+    case 'buy-first': snap(); if (S.mode === 'sp') { ui.buy = true; begin(); } else { buy(); reveal(); } window.scrollTo(0, 0); break;
+    case 'play':
+      if (au.paused) au.play().then(render, () => { clipErrors = 9; render(); }); else au.pause();
+      break;
+    case 'skip': snap(); swap(); break;
+    case 'ask': {
+      const can = S.players.map((q, i) => i).filter((i) => i !== S.turn && S.players[i].tokens > 0);
+      if (can.length === 1) { S.challenge = { p: can[0], slot: null }; ui.asking = 'where'; } else ui.asking = 'who';   // with one opponent there is nobody to choose
+      break;
+    }
+    case 'ask-cancel': ui.asking = null; S.challenge = null; break;
+    case 'unchallenge': S.challenge = null; break;
+    case 'flip': snap(); flip(); reveal(); keepAwake(); window.scrollTo(0, 0); break;
+    case 'next': snap(); next(); window.scrollTo(0, 0); break;
+    case 'quit': ui.quit = true; break;
+    case 'quit-no': ui.quit = false; break;
+    case 'quit-yes': case 'again': au.pause(); restScreen(); S = null; ui.quit = false; ui.peek = null; ui.sheet = null; ui.undo = null; window.scrollTo(0, 0); break;
+    case 'past-clear': ui.clearAsk = true; break;
+    case 'past-clear-no': ui.clearAsk = false; break;
+    case 'past-clear-yes': pastGames = []; LS.set('shnaton-history', null); ui.clearAsk = false; break;
+  }
+  render();
+});
+
+au.addEventListener('timeupdate', () => { const b = $('#prog'); if (b && au.duration) b.style.width = (100 * au.currentTime / au.duration) + '%'; });
+const listenRender = () => { if (S && S.phase === 'listen') render(); };
+au.addEventListener('ended', listenRender);
+au.addEventListener('pause', listenRender);
+au.addEventListener('error', () => { if (au.getAttribute('src')) { clipErrors++; listenRender(); } });
+
+if (S && (S.phase === 'listen' || S.phase === 'ready') && S.mode !== 'sp') loadClip();
+render();
+const qs = new URLSearchParams(location.search), code = qs.get('code');
+if (qs.get('error')) {
+  history.replaceState(null, '', REDIRECT);
+  ui.spMsg = 'ספוטיפיי לא אישר את החיבור (' + qs.get('error') + ').';
+  render();
+}
+if (code) {
+  history.replaceState(null, '', REDIRECT);
+  token({ grant_type: 'authorization_code', code, redirect_uri: REDIRECT, code_verifier: LS.get('shnaton-verifier') || '' })
+    .then(() => { ui.spMsg = ''; }, () => { ui.spMsg = 'ההתחברות נכשלה (' + (authError || 'אין תשובה') + '). בודקים שה־Redirect URI באפליקציה בספוטיפיי זהה בדיוק לכתובת שמופיעה כאן.'; })
+    .then(render);
+}
+</script>
+</body>
+</html>
