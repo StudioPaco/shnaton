@@ -196,9 +196,24 @@ body.tvmode #app { max-width: none; padding: 0; min-height: 100vh; }
 .tvstage .tvsub { margin-top: 2vh; color: var(--text); }
 .tvstage .yearhit { font-size: 3.4vh; }
 .tvdisc { width: 22vh; height: 22vh; border-radius: 50%; background: var(--hot); box-shadow: 0 0 0 2vh rgba(255,79,139,.16); animation: pulse 1.2s ease-in-out infinite; margin-bottom: 4vh; }
-.tvcols { --k: 1; flex: 1; min-width: 0; display: grid; gap: 1.6vw; align-content: start; }
-.tvcol { background: var(--panel); border-radius: 2.4vh; padding: 1.6vh 1vw; border: .4vh solid transparent; min-width: 0; }
+/* every timeline is measured after it is drawn and shrunk until it fits its panel (tvFit), so nothing runs off the screen */
+.tvcols { flex: 1; min-width: 0; min-height: 0; display: grid; gap: 1.6vw; grid-template-rows: minmax(0, 1fr); }
+.tvcol { --k: 1; background: var(--panel); border-radius: 2.4vh; padding: 1.6vh 1vw; border: .4vh solid transparent; min-width: 0; min-height: 0; max-height: 100%; align-self: start; display: flex; flex-direction: column; overflow: hidden; }
 .tvcol.on { border-color: var(--hot); }
+.tvrows { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+/* four players and more: the one in turn gets the whole height, the others stand beside it with their years only */
+.tvplay { flex: 1; min-width: 0; min-height: 0; display: flex; gap: 1.6vw; }
+.tvplay > .tvcol { flex: 0 0 25vw; align-self: stretch; }
+.tvrest { flex: 1; min-width: 0; min-height: 0; display: grid; gap: 1.4vh 1.2vw; grid-auto-rows: minmax(0, 1fr); }
+.tvrest .tvcol { padding: 1.2vh .9vw; align-self: stretch; }
+.tvrest .tvhead { margin-bottom: .8vh; }
+.tvrest .tvhead b { font-size: 3vh; }
+.tvrest .tvhead .num { font-size: 3.6vh; }
+.tvrest .tvhead small { font-size: 2.2vh; }
+.tvchips { display: flex; flex-wrap: wrap; align-content: flex-start; gap: calc(.8vh * var(--k)) calc(.5vw * var(--k)); }
+.tvchip { font-size: calc(3.6vh * var(--k)); line-height: 1; padding: calc(.7vh * var(--k)) calc(.7vw * var(--k)); border-radius: calc(1.2vh * var(--k)); background: var(--tint); color: var(--deep); }
+.tvchip.new { outline: .4vh solid var(--ok); outline-offset: .2vh; }
+.tvnone { color: var(--dim); font-size: 2.2vh; }
 .tvhead { display: flex; align-items: baseline; gap: .8vw; margin-bottom: 1vh; }
 .tvhead b { font-size: 3.6vh; font-weight: 900; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tvhead .num { font-size: 4.4vh; }
@@ -237,6 +252,9 @@ body.tvmode #app { max-width: none; padding: 0; min-height: 100vh; }
 .tvnote.off { color: var(--dim); }
 .tvnote.bad { color: #ffd166; }
 .tvtop .tvlink { margin: 0; margin-inline-start: 2vw; }
+.tvcode b.tvurl { font-size: 2.4vh; font-weight: 500; }
+.tvph { display: inline-block; width: .42em; height: .7em; border: .09em solid var(--dim); border-bottom-width: .16em; border-radius: .12em; vertical-align: baseline; margin-inline-start: .25em; }   /* a drawn phone: an emoji is not sure to exist on a TV */
+.chip.me { background: #2a3350; }
 .win { text-align: center; padding: 40px 0 20px; }
 .win p { color: var(--dim); }
 .win h1 { font-size: 54px; font-weight: 900; line-height: 1.05; margin: 6px 0 4px; color: var(--hot); overflow-wrap: anywhere; }
@@ -364,7 +382,7 @@ function adopt(np) {
   return s;
 }
 async function bind(skip) {
-  ui.busy = true; ui.msg = ''; ui.paused = false; render();
+  ui.busy = true; ui.msg = ''; ui.paused = false; ui.changed = false; render();
   try {
     for (let tries = 0; tries < 6 && !S.cur; tries++) {
       if (skip) { try { await api('/me/player/next', 'POST'); } catch (e) { if (e.message === 'auth') throw e; } await wait(1100); }
@@ -564,11 +582,12 @@ const SILENCE = 'data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfA
 
 // ── on the phone: what the TV should show, sent each time the screen here changes ──
 let tv = { code: LS.get('shnaton-tv') || '', links: [], seen: 0, sound: false, own: false, sent: '', t: 0, shown: '', timer: 0,
-  sp: 'off', spId: '', spDone: '', ch: '', chs: {}, why: '', auth: null, want: LS.get('shnaton-tvsp') === '1' };
+  sp: 'off', spId: '', spDone: '', ch: '', chs: {}, why: '', auth: null, want: LS.get('shnaton-tvsp') === '1',
+  phones: {}, acts: [], had: false };
 const tvTopic = (code, kind) => 'shnaton-tv/' + code + '/' + kind;
 const tvOn = () => tv.links.length > 0 && Date.now() - tv.seen < 15000;
 const tvPlays = () => tvOn() && tv.sound && !tv.own;          // the TV plays the song, and the phone stays quiet
-const tvStatus = () => [tv.links.length, tvOn(), tv.sound, tv.own, tv.sp, tv.spId, !!tv.auth, !!tv.ch].join('|');
+const tvStatus = () => [tv.links.length, tvOn(), tv.sound, tv.own, tv.sp, tv.spId, !!tv.auth, !!tv.ch, S ? S.players.map((p, i) => +phoneOn(i)).join('') : ''].join('|');
 function tvCheck() { if (TVMODE) return; au.muted = tvPlays(); tvSpAuto(); if (tvStatus() !== tv.shown) render(); }
 function tvConnect() {
   tv.links.forEach((l) => l.close());
@@ -576,9 +595,10 @@ function tvConnect() {
   if (!/^\d{4}$/.test(tv.code)) return;
   LS.set('shnaton-tv', tv.code);
   const code = tv.code;
-  tv.links = BROKERS.map((u) => relay(u, [tvTopic(code, 'tv')], (topic, text) => {
+  tv.links = BROKERS.map((u) => relay(u, [tvTopic(code, 'tv'), tvTopic(code, 'act')], (topic, text) => {
     let m = null; try { m = JSON.parse(text); } catch (e) { return; }
     if (!m || typeof m !== 'object') return;
+    if (topic.slice(-4) === '/act') { remote(m); return; }
     tv.seen = Date.now(); tv.sound = !!m.sound;
     tv.sp = typeof m.sp === 'string' ? m.sp.slice(0, 12) : 'off';
     tv.spId = tv.sp === 'ready' && typeof m.id === 'string' && /^[\w-]{8,128}$/.test(m.id) ? m.id : '';
@@ -646,25 +666,91 @@ function tvSpCta() {
   return btn('tv-sp-login') + (tv.sp === 'auth' && tv.why ? `<p class="hint">הניסיון הקודם נכשל (${esc(tv.why)}).</p>` : '') + msg;
 }
 // the song on the turn is never sent before it is turned over: only the clip's address, which says nothing
+// which questions the reveal screen still asks, and whether the turn may move on
+function revealQ() {
+  const r = S.result, p = me(), L = lvl(p), st = r.status;
+  const c = S.challenge ? S.players[S.challenge.p] : null, CL = c ? lvl(c) : 'o';
+  const askMe = !r.bought && L !== 'o' && !!r.pos && !!r.year;
+  const askCh = !!c && !r.bought && CL !== 'o' && st !== 'kept' && st !== 'ask' && !!r.ch && !!r.ch.pos && !!r.ch.year;
+  const bonus = !!S.claim && !r.bought && L === 'o' && p.tokens < MAX_TOKENS;
+  return { me: askMe, ch: askCh, bonus, wait: st === 'ask' || st === 'ask-ch' || (bonus && S.bonus == null) };
+}
+const phoneOn = (i) => Date.now() - (tv.phones[i] || 0) < 20000;      // that player is playing from a phone of their own
 function tvState() {
   if (!S) return { phase: 'setup' };
   const c3 = (id) => { const s = BY.get(id); return [s.y, s.a, s.t]; };
   const r = S.result || {}, rev = S.phase === 'reveal', lis = S.phase === 'listen';
   const clip = S.mode !== 'sp' && S.cur && (lis || rev) && tvPlays() ? cur().p : '';
-  return { phase: S.phase, goal: S.goal, turn: S.turn,
+  const bound = lis && !!S.cur && !ui.busy;
+  return { phase: S.phase, goal: S.goal, turn: S.turn, n: S.n,
     players: S.players.map((p) => ({ name: p.name, level: lvl(p), tokens: p.tokens, cards: p.cards.map(c3) })),
+    phones: S.players.map((p, i) => phoneOn(i)),
     slot: lis ? S.slot : null,
     ch: lis && S.challenge && S.challenge.slot != null ? { p: S.challenge.p, slot: S.challenge.slot } : null,
     chp: S.challenge ? S.challenge.p : null,
+    bound, flip: bound && !ui.asking && canFlip(), claim: !!S.claim, bonus: S.bonus == null ? null : !!S.bonus,
+    song: S.mode === 'sp' ? S.used.length : S.deck.length,
     card: rev && S.cur ? c3(S.cur) : null,
-    res: rev ? { status: r.status, bought: !!r.bought, pos: !!r.pos, hit: yearHit() } : null,
-    winner: S.winner, sp: S.mode === 'sp', dev: S.mode === 'sp' ? ui.dev || '' : '', here: S.mode === 'sp' && tvHere(), audio: clip ? { src: clip, playing: !au.paused } : null };
+    res: rev ? { status: r.status, bought: !!r.bought, pos: !!r.pos, hit: yearHit(), names: r.names == null ? null : !!r.names, chn: r.ch && r.ch.names != null ? !!r.ch.names : null, q: revealQ() } : null,
+    winner: S.winner, tied: S.tied || null, out: !!S.out,
+    sp: S.mode === 'sp', dev: S.mode === 'sp' ? ui.dev || '' : '', here: S.mode === 'sp' && tvHere(), audio: clip ? { src: clip, playing: !au.paused } : null };
+}
+// A move that a player made on their own phone. Every value is checked here: the phone that runs the game decides.
+function remote(m) {
+  if (!S || !m || typeof m !== 'object' || typeof m.id !== 'string' || tv.acts.includes(m.id)) return;
+  tv.acts.push(m.id); if (tv.acts.length > 80) tv.acts.shift();
+  const p = m.p, v = m.v;
+  if (!Number.isInteger(p) || !S.players[p]) return;
+  const fresh = !phoneOn(p);
+  tv.phones[p] = Date.now();
+  if (fresh) tv.links.forEach((l) => l.send(tvTopic(tv.code, 'host'), '1', false));     // a phone that has just joined learns at once that the game is being run
+  if (m.a === 'hi' || m.n !== S.n) { if (fresh) render(); return; }      // a hello, or a move meant for a turn that has passed
+  const mine = p === S.turn, lis = S.phase === 'listen' && !!S.cur && !ui.busy, rev = S.phase === 'reveal', who = S.players[p];
+  const snap = () => { ui.undo = JSON.stringify(S); };
+  const place = (i) => Number.isInteger(i) && i >= 0 && i <= me().cards.length;
+  switch (m.a) {
+    case 'go': if (!mine || S.phase !== 'ready') return; begin(); keepAwake(); break;
+    case 'buy': if (!mine || S.phase !== 'ready' || who.tokens < 3) return; snap(); if (S.mode === 'sp') { ui.buy = true; begin(); } else { buy(); reveal(); } break;
+    case 'slot': if (!mine || !lis || S.challenge || !place(v)) return; S.slot = v; break;
+    case 'guess': {
+      const y = v == null ? null : validYear(v) || null;
+      if (!lis) return;
+      if (mine) S.guess = y; else if (S.challenge && S.challenge.p === p) S.challenge.guess = y; else return;
+      break;
+    }
+    case 'claim': if (!mine || !lis || S.challenge || lvl(who) !== 'o') return; S.claim = !!v; break;
+    case 'skip': if (!mine || !lis || who.tokens < 1 || S.challenge || (S.mode !== 'sp' && !S.deck.length)) return; snap(); swap(); break;
+    case 'challenge': if (mine || !lis || S.slot == null || S.challenge || who.tokens < 1 || !place(v) || v === S.slot) return; S.challenge = { p, slot: v }; ui.asking = null; break;
+    case 'unchallenge': if (!lis || !S.challenge || S.challenge.p !== p) return; S.challenge = null; ui.asking = null; break;
+    case 'flip': if (!mine || !lis || ui.asking || !canFlip()) return; snap(); flip(); reveal(); keepAwake(); break;
+    case 'names': if (!rev || typeof v !== 'boolean' || !revealQ().me) return; S.result.names = v; settle(); break;
+    case 'chnames': if (!rev || typeof v !== 'boolean' || !revealQ().ch) return; S.result.ch.names = v; settle(); break;
+    case 'bonus': if (!rev || typeof v !== 'boolean' || !revealQ().bonus) return; S.bonus = v; break;
+    case 'next': if (!rev || revealQ().wait) return; snap(); next(); break;
+    default: return;
+  }
+  render();
+}
+// Spotify moved to another song while this one is being guessed (a new playlist, or the song ended): say so and offer to follow
+async function spWatch() {
+  if (TVMODE || gOn() || !S || S.mode !== 'sp' || S.phase !== 'listen' || !S.cur || ui.busy || ui.changed || !tok) return;
+  const was = S.cur;
+  try {
+    const np = await nowPlaying();
+    if (!np || !S || S.cur !== was || S.phase !== 'listen' || ui.busy) return;
+    const s = BY.get(np.id) || DECK.find((d) => songKey(d.t, d.a) === songKey(np.t, np.a));
+    if ((s ? s.id : np.id) !== was) { ui.changed = true; render(); }
+  } catch (e) {}
 }
 function tvPush() {
-  if (TVMODE || !tv.links.length) return;
+  if (TVMODE || gOn() || !tv.links.length) return;
   au.muted = tvPlays();
   clearTimeout(tv.timer);
   tv.timer = setTimeout(() => {
+    // a phone with no game says nothing, so it cannot wipe a game another phone is running on this screen;
+    // the one exception is the moment its own game ends
+    if (!S && !tv.had) return;
+    tv.had = !!S;
     const body = JSON.stringify(tvState());
     if (body === tv.sent) return;
     tv.sent = body; tv.t = Math.max(Date.now(), tv.t + 1);
@@ -680,7 +766,12 @@ function tvOff() {
   tv.links = []; tv.code = ''; tv.seen = 0; tv.sound = false; tv.own = false; au.muted = false; tv.sp = 'off'; tv.spId = ''; tv.ch = ''; tv.auth = null;
   LS.set('shnaton-tv', null);
 }
-if (!TVMODE) setInterval(() => { tv.links.forEach((l) => l.kick()); tvAuthSend(); tvCheck(); }, 5000);
+if (!TVMODE) setInterval(() => {
+  if (gOn()) return;
+  tv.links.forEach((l) => l.kick());
+  if (S) tv.links.forEach((l) => l.send(tvTopic(tv.code, 'host'), '1', false));     // tells the players' phones that the game is being run
+  tvAuthSend(); spWatch(); tvCheck();
+}, 5000);
 
 const spMode = () => (S ? S.mode === 'sp' : !!tok);
 function viewTvBox() {
@@ -695,9 +786,13 @@ function viewTvBox() {
       ? '<p class="how" style="margin-top:8px">בפעם הראשונה ספוטיפיי מבקש אישור כאן בטלפון. אחרי זה הטלוויזיה נשארת מחוברת, והמוזיקה יוצאת ממנה.</p>' : '';
     const more = on && sp ? '<button class="btn ghost small" data-act="devices">מכשיר ניגון</button>'
       : on && tv.sound ? `<button class="btn ghost small" data-act="tv-own">${tv.own ? 'להעביר את הצליל לטלוויזיה' : 'להחזיר את הצליל לטלפון'}</button>` : '';
-    return `<div class="box"><h2>מסך טלוויזיה</h2><p class="${on ? 'okline' : 'how'}" style="margin-bottom:${cta ? 0 : 10}px">${line}</p>${cta}${first}<div class="row" style="margin-top:${cta ? 12 : 0}px">${more}<button class="btn ghost small" data-act="tv-off">ניתוק</button></div></div>`;
+    // every player may play from a phone of their own
+    const names = S ? S.players.filter((p, i) => phoneOn(i)).map((p) => esc(p.name)) : [];
+    const link = 'https://' + PUBLIC + '/?join=' + tv.code;
+    const multi = `<h2 style="margin-top:16px">שחקנים מהטלפון שלהם</h2><p class="how">${names.length ? `מחוברים: <b>${names.join(', ')}</b>. ` : ''}כל שחקן יכול לשחק את התור שלו מהטלפון שלו: פותח את המשחק, ובמסגרת "מצטרפים למשחק קיים" מקליד <b class="num">${esc(tv.code)}</b>. הטלפון הזה ממשיך לנהל את המשחק, וצריך להישאר פתוח.</p>${ui.invite ? `<code>${esc(link)}</code>` : ''}<button class="btn ghost small" data-act="invite">שליחת קישור הצטרפות לשחקנים</button>`;
+    return `<div class="box"><h2>מסך טלוויזיה</h2><p class="${on ? 'okline' : 'how'}" style="margin-bottom:${cta ? 0 : 10}px">${line}</p>${cta}${first}<div class="row" style="margin-top:${cta ? 12 : 0}px">${more}<button class="btn ghost small" data-act="tv-off">ניתוק</button></div>${multi}</div>`;
   }
-  return `<div class="box"><h2>מסך טלוויזיה</h2><p class="how">רשות. פותחים בדפדפן של הטלוויזיה את <b dir="ltr">${PUBLIC}/tv</b> ומקלידים כאן את הקוד שמופיע על המסך. מספיק פעם אחת: מהפעם הבאה הטלפון והטלוויזיה מתחברים לבד.</p><div class="name" style="margin-top:10px"><input data-tvcode inputmode="numeric" maxlength="4" placeholder="קוד מהטלוויזיה" autocomplete="off" dir="ltr"><button class="lvl" data-act="tv-on">חיבור</button></div></div>`;
+  return `<div class="box"><h2>מסך טלוויזיה</h2><p class="how">רשות, למי שמנהל את המשחק. פותחים בדפדפן של הטלוויזיה את <b dir="ltr">${PUBLIC}/tv</b> ומקלידים כאן את הקוד שמופיע על המסך. מספיק פעם אחת: מהפעם הבאה הטלפון והטלוויזיה מתחברים לבד.</p><div class="name" style="margin-top:10px"><input data-tvcode inputmode="numeric" maxlength="4" placeholder="קוד מהטלוויזיה" autocomplete="off" dir="ltr"><button class="lvl" data-act="tv-on">חיבור</button></div></div>`;
 }
 
 // ── on the TV: show what the phone sends ──
@@ -851,7 +946,7 @@ function viewTV() {
     : tvSound ? note('', 'השירים מתנגנים כאן') : press;
   if (!T || !Array.isArray(T.players) || !T.players.length) {
     return `<div class="tv tvwait"><h1>שנת<span>ו</span>ן</h1>
-<p>בטלפון פותחים את <b dir="ltr">${PUBLIC}</b>, ובמסגרת "מסך טלוויזיה" מקלידים את הקוד</p>
+<p>בטלפון פותחים את <b dir="ltr">${PUBLIC}</b>. מנהל המשחק מקליד את הקוד ב"מסך טלוויזיה", ושאר השחקנים ב"מצטרפים למשחק קיים"</p>
 <div class="tvbigcode num">${esc(tvCode)}</div>
 <p>${!linked ? 'מתחבר…' : T ? 'הטלפון מחובר. מחכים שהמשחק יתחיל.' : 'מחכה לטלפון… הקוד נשאר קבוע, מקלידים אותו פעם אחת.'}</p>
 ${sound}<button class="tvlink" data-act="tv-exit">יציאה ממצב טלוויזיה</button></div>`;
@@ -864,6 +959,16 @@ ${sound}<button class="tvlink" data-act="tv-exit">יציאה ממצב טלווי
   const same = (c) => card && c[0] === card[0] && c[1] === card[1] && c[2] === card[2];
   const cardsOf = (p) => (Array.isArray(p.cards) ? p.cards : []).filter(Array.isArray).slice(0, 30);
   const row = (c, cls) => `<div class="tc ${decade(tvNum(c[0]))} ${cls}"><span class="num">${tvNum(c[0])}</span><span><b dir="auto">${tvTxt(c[1])}</b><i dir="auto">${tvTxt(c[2])}</i></span></div>`;
+  const many = ps.length > 3;          // then only the player in turn shows whole cards
+  const head = (p, i, n) => {
+    const lv = LEVELS[p.level] && p.level !== 'o' ? `<em>${LEVELS[p.level].name}</em>` : '';
+    return `<div class="tvhead"><b>${tvTxt(p.name)}${Array.isArray(T.phones) && T.phones[i] ? '<i class="tvph"></i>' : ''}</b>${lv}<span class="num">${n}<small>/${goal}</small></span><u class="coin">${coins(Math.max(0, Math.min(MAX_TOKENS, tvNum(p.tokens))))}</u></div>`;
+  };
+  const small = (p, i) => {
+    const cards = cardsOf(p);
+    const chips = cards.map((c) => `<span class="tvchip num ${decade(tvNum(c[0]))} ${phase === 'reveal' && same(c) ? 'new' : ''}">${tvNum(c[0])}</span>`).join('');
+    return `<div class="tvcol ${i === turn && phase !== 'over' ? 'on' : ''}">${head(p, i, cards.length)}<div class="tvrows tvchips">${chips || '<span class="tvnone">עוד אין קלפים</span>'}</div></div>`;
+  };
   const col = (p, i) => {
     const cards = cardsOf(p);
     let rows = '';
@@ -874,8 +979,7 @@ ${sound}<button class="tvlink" data-act="tv-exit">יציאה ממצב טלווי
       }
       if (k < cards.length) rows += row(cards[k], phase === 'reveal' && same(cards[k]) ? 'new' : '');
     }
-    const lv = LEVELS[p.level] && p.level !== 'o' ? `<em>${LEVELS[p.level].name}</em>` : '';
-    return `<div class="tvcol ${i === turn && phase !== 'over' ? 'on' : ''}"><div class="tvhead"><b>${tvTxt(p.name)}</b>${lv}<span class="num">${cards.length}<small>/${goal}</small></span><u class="coin">${coins(Math.max(0, Math.min(MAX_TOKENS, tvNum(p.tokens))))}</u></div>${rows}</div>`;
+    return `<div class="tvcol ${i === turn && phase !== 'over' ? 'on' : ''}">${head(p, i, cards.length)}<div class="tvrows">${rows}</div></div>`;
   };
   let stage;
   if (phase === 'over') {
@@ -893,14 +997,230 @@ ${sound}<button class="tvlink" data-act="tv-exit">יציאה ממצב טלווי
   } else if (phase === 'listen') {
     stage = `<div class="tvdisc"></div><p>התור של</p><h2>${tvTxt(act.name)}</h2><p class="tvsub">${typeof T.slot !== 'number' ? 'איפה השיר בציר הזמן?' : T.ch && chP ? `${tvTxt(chP.name)} מערער. הופכים?` : 'המקום נבחר. הופכים?'}</p>`;
   } else {
-    stage = `<p>הטלפון עובר אל</p><h2>${tvTxt(act.name)}</h2><p class="tvsub">מוכנים?</p>`;
+    stage = Array.isArray(T.phones) && T.phones[turn] ? `<p>התור של</p><h2>${tvTxt(act.name)}</h2><p class="tvsub">לוחצים "מוכנים" בטלפון</p>` : `<p>הטלפון עובר אל</p><h2>${tvTxt(act.name)}</h2><p class="tvsub">מוכנים?</p>`;
   }
-  const most = Math.max(...ps.map((p) => cardsOf(p).length));
-  const k = Math.min(1, 9 / (most + 2)).toFixed(2);
-  return `<div class="tv"><div class="tvtop"><b class="tvlogo">שנת<span>ו</span>ן</b><span>${sound}<span class="tvcode">קוד <b class="num">${esc(tvCode)}</b></span><button class="tvlink" data-act="tv-exit">יציאה</button></span></div>
-<div class="tvmain"><div class="tvstage">${stage}</div><div class="tvcols" style="--k:${k};grid-template-columns:repeat(${ps.length <= 4 ? ps.length : Math.ceil(ps.length / 2)},1fr)">${ps.map(col).join('')}</div></div>${phase === 'over' ? confetti() : ''}</div>`;
+  // who gets the whole height: the player in turn; after a successful challenge the one who took the card; at the end the winner
+  const lead = phase === 'over' && T.winner != null && ps[tvNum(T.winner)] ? tvNum(T.winner)
+    : phase === 'reveal' && String(res.status) === 'stolen' && chP ? tvNum(T.chp) : turn;
+  const rest = ps.map((p, i) => (i === lead ? '' : small(p, i))).join('');
+  const play = many
+    ? `<div class="tvplay">${col(ps[lead], lead)}<div class="tvrest" style="grid-template-columns:repeat(${ps.length > 5 ? 2 : 1},1fr)">${rest}</div></div>`
+    : `<div class="tvcols" style="grid-template-columns:repeat(${ps.length},1fr)">${ps.map(col).join('')}</div>`;
+  return `<div class="tv"><div class="tvtop"><b class="tvlogo">שנת<span>ו</span>ן</b><span>${sound}<span class="tvcode">משחקים מהטלפון: <b dir="ltr" class="tvurl">${PUBLIC}</b> · קוד <b class="num">${esc(tvCode)}</b></span><button class="tvlink" data-act="tv-exit">יציאה</button></span></div>
+<div class="tvmain"><div class="tvstage">${stage}</div>${play}</div>${phase === 'over' ? confetti() : ''}</div>`;
+}
+// shrinks each timeline on the TV until it fits its panel, whatever the screen and however many cards
+function tvFit() {
+  document.querySelectorAll('.tvcol').forEach((c) => {
+    const rows = c.querySelector('.tvrows');
+    if (!rows) return;
+    const fits = (k) => { c.style.setProperty('--k', k.toFixed(3)); return rows.scrollHeight <= rows.clientHeight + 1; };
+    const top = c.closest('.tvplay') ? (rows.classList.contains('tvchips') ? 1.5 : 1.3) : 1;      // beside the player in turn there is room to grow, too
+    if (fits(top)) return;
+    let lo = .25, hi = top;                              // the largest size that still fits
+    for (let i = 0; i < 7; i++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
+    fits(lo);
+  });
+  const rest = [...document.querySelectorAll('.tvrest .tvcol')];          // the years beside it: one size for all of them
+  const least = Math.min(...rest.map((c) => +c.style.getPropertyValue('--k') || 1));
+  rest.forEach((c) => c.style.setProperty('--k', least.toFixed(3)));
+}
+if (TVMODE) window.addEventListener('resize', tvFit);
+
+
+// ── a player's own phone ──
+// It shows the game that the host phone runs and sends that player's moves to it. Everything it receives is shown as
+// text and checked as numbers, exactly as on the TV; it never decides anything about the game itself.
+let g = { code: '', p: null, name: '', links: [], G: null, last: 0, host: 0, asking: false, guess: '', key: '', wait: 0, quit: false, shown: '' };
+try {
+  const sv = JSON.parse(LS.get('shnaton-guest') || 'null');
+  if (sv && /^\d{4}$/.test(sv.code)) { g.code = sv.code; g.p = Number.isInteger(sv.p) ? sv.p : null; g.name = String(sv.name || ''); }
+} catch (e) {}
+const gOn = () => !!g.code;
+const gSave = () => LS.set('shnaton-guest', g.code ? JSON.stringify({ code: g.code, p: g.p, name: g.name }) : null);
+const gPlayers = () => (g.G && Array.isArray(g.G.players) ? g.G.players.filter((p) => p && typeof p === 'object').slice(0, 8) : []);
+const gHostOn = () => Date.now() - g.host < 16000;
+const gStatus = () => g.links.some((l) => l.isAlive()) + '|' + gHostOn();
+function gSend(a, v) {
+  if (!gOn() || g.p == null) return;
+  const m = JSON.stringify({ id: Math.random().toString(36).slice(2, 12), n: g.G ? tvNum(g.G.n) : 0, p: g.p, a, v: v == null ? null : v });
+  g.links.forEach((l) => l.send(tvTopic(g.code, 'act'), m, false));
+}
+// a move that changes the turn: the buttons wait for the host's answer, so a second tap cannot count twice
+function gMove(a, v) { gSend(a, v); g.wait = Date.now(); setTimeout(() => { if (g.wait && Date.now() - g.wait > 3500) { g.wait = 0; render(); } }, 4000); }
+function gJoin(code) {
+  if (!/^\d{4}$/.test(code)) return;
+  // while this phone is a player's phone it does not also run a game on that screen
+  tv.links.forEach((l) => l.close()); tv.links = []; au.pause();
+  g.links.forEach((l) => l.close());
+  if (code !== g.code) { g.p = null; g.name = ''; }
+  g.code = code; g.G = null; g.last = 0; g.host = Date.now(); g.asking = false; g.wait = 0; g.quit = false; gSave();
+  g.links = BROKERS.map((u) => relay(u, [tvTopic(code, 'state'), tvTopic(code, 'host')], (topic, text) => {
+    if (topic.slice(-5) === '/host') { const was = gHostOn(); g.host = Date.now(); if (!was) render(); return; }
+    let m = null; try { m = JSON.parse(text); } catch (e) { return; }
+    if (!m || typeof m.t !== 'number' || m.t <= g.last || !m.s || typeof m.s !== 'object') return;
+    if (Date.now() - m.t > 6 * 3600000) return;          // what is left on the relay from a game played long ago
+    g.last = m.t; gState(m.s);
+  }, () => { gSend('hi'); render(); }));
+}
+function gLeave() {
+  g.links.forEach((l) => l.close());
+  g.links = []; g.code = ''; g.G = null; g.p = null; g.name = ''; g.quit = false; gSave();
+  if (tv.code) tvConnect();
+}
+function gState(s) {
+  g.G = s; g.wait = 0;
+  const ps = gPlayers();
+  if (g.p != null && !(ps[g.p] && String(ps[g.p].name) === g.name)) {       // a new game with other players: find this phone's player again
+    const i = ps.findIndex((p) => String(p.name) === g.name);
+    g.p = i >= 0 ? i : null; gSave();
+  }
+  const key = [s.phase, tvNum(s.n), tvNum(s.turn), tvNum(s.song)].join('|');
+  if (key !== g.key) {
+    g.key = key; g.asking = false; g.guess = '';
+    const st = s.res && typeof s.res === 'object' ? s.res.status : '';
+    if (s.phase === 'reveal') { ui.anim = true; (st === 'kept' ? fx.ok : st === 'ask' || st === 'ask-ch' ? fx.tap : fx.no)(); }
+    else if (s.phase === 'over') { ui.anim = true; if (s.winner != null) fx.win(); }
+    else if (s.phase === 'ready' && tvNum(s.turn) === g.p) fx.ok();          // your turn
+  }
+  render();
+}
+if (!TVMODE) setInterval(() => {
+  if (!gOn()) return;
+  g.links.forEach((l) => l.kick());
+  gSend('hi');
+  if (gStatus() !== g.shown) render();
+}, 5000);
+
+function viewGuest() {
+  const G = g.G, ps = gPlayers(), linked = g.links.some((l) => l.isAlive());
+  g.shown = gStatus();
+  const top = `<div class="top"><b>שנתון</b><span><button data-act="g-leave">יציאה מהמשחק</button></span></div>${g.quit
+    ? '<div class="sheet"><h2>לצאת מהמשחק בטלפון הזה?</h2><p class="hint" style="margin:0 0 8px">המשחק עצמו ממשיך. אפשר להצטרף שוב עם אותו קוד.</p><div class="row"><button class="btn small" data-act="g-leave-yes">כן, לצאת</button><button class="btn ghost small" data-act="g-leave-no">לא</button></div></div>' : ''}`;
+  if (!G || !ps.length || G.phase === 'setup') {
+    return `${top}<div class="ready"><p>מחוברים למשחק</p><h1 class="num">${esc(g.code)}</h1></div>
+<p class="tip">${linked ? 'מחכים שמנהל המשחק יתחיל משחק בטלפון שלו. המסך הזה מתעדכן לבד.' : 'מתחבר…'}</p>`;
+  }
+  if (g.p == null || !ps[g.p]) {
+    return `${top}<p class="q">מי אתם?<small>בוחרים את השם שלכם. הטלפון הזה ישלוט בתור שלכם.</small></p>
+${ps.map((p, i) => `<button class="btn ghost" data-gwho="${i}" style="margin-top:8px">${tvTxt(p.name)}</button>`).join('')}`;
+  }
+  const phase = String(G.phase), goal = tvNum(G.goal), turn = Math.max(0, Math.min(ps.length - 1, tvNum(G.turn)));
+  const act = ps[turn], I = ps[g.p], mine = turn === g.p, an = tvTxt(act.name);
+  const chP = G.chp != null && ps[tvNum(G.chp)] ? ps[tvNum(G.chp)] : null, iCh = !!chP && tvNum(G.chp) === g.p, cn = chP ? tvTxt(chP.name) : '';
+  const cardsOf = (p) => (Array.isArray(p.cards) ? p.cards : []).filter(Array.isArray).slice(0, 40);
+  const tokOf = (p) => Math.max(0, Math.min(MAX_TOKENS, tvNum(p.tokens)));
+  const row = (c, cls) => `<div class="tc ${decade(tvNum(c[0]))} ${cls || ''}"><span class="num">${tvNum(c[0])}</span><span><b dir="auto">${tvTxt(c[1])}</b><i dir="auto">${tvTxt(c[2])}</i></span></div>`;
+  const rows = (p, pick) => cardsOf(p).map((c) => row(c, pick && pick(c) ? 'new' : '')).join('');
+  const busy = g.wait ? 'disabled' : '';
+  const scores = `<div class="scores">${ps.map((p, i) => `<div class="chip ${i === turn && phase !== 'over' ? 'on' : ''} ${i === g.p ? 'me' : ''}"><i>${tvTxt(p.name)}${i === g.p ? ' · אני' : ''}</i><span class="num">${cardsOf(p).length}<small>/${goal}</small></span><u>${coins(tokOf(p))}</u></div>`).join('')}</div>`;
+  const warn = !linked ? '<p class="warn">אין חיבור כרגע. מתחבר מחדש…</p>'
+    : !gHostOn() ? '<p class="warn">הטלפון של מנהל המשחק לא מחובר כרגע. המהלכים יעברו כשהוא יחזור.</p>' : '';
+  const L = LEVELS[I.level] ? String(I.level) : 'o', tok = tokOf(I);
+  const yearBox = (title, note) => `<label class="yearin"><span>${title}<small>${note}</small></span><input data-gguess value="${esc(g.guess)}" inputmode="numeric" maxlength="4" placeholder="שנה" autocomplete="off" aria-label="${title}"></label>`;
+  // the timeline of the player in turn, with the places between the cards
+  const line = (owner, open, own) => {
+    const cs = cardsOf(owner), ys = cs.map((c) => tvNum(c[0])), n = cs.length;
+    const label = (i) => (!n ? 'כאן' : i === 0 ? `לפני ${ys[0]}` : i === n ? `אחרי ${ys[n - 1]}` : `בין ${ys[i - 1]} ל־${ys[i]}`);
+    let h = '';
+    for (let i = 0; i <= n; i++) {
+      const on = G.slot === i, ch = !!G.ch && typeof G.ch === 'object' && G.ch.slot === i;
+      const text = on ? `${own ? 'השיר כאן' : 'הבחירה של ' + an} · ${label(i)}` : ch ? `${iCh ? 'הערעור שלך' : cn + ' מערער'}: ${label(i)}` : label(i);
+      h += `<button class="slot ${on ? 'on' : ch ? 'ch' : ''}" data-gslot="${i}" ${open && !(on && !own) ? '' : 'disabled'}><span dir="rtl">${text}</span></button>`;
+      if (i < n) h += row(cs[i]);
+    }
+    return h;
+  };
+  let body;
+  if (phase === 'over') {
+    const w = G.winner != null && ps[tvNum(G.winner)] ? ps[tvNum(G.winner)] : null;
+    body = w ? `${confetti()}<div class="win"><p>ניצחון</p><h1>${tvTxt(w.name)}</h1><p><span class="num">${cardsOf(w).length}</span> קלפים בציר</p></div>${rows(w)}`
+      : '<div class="win"><p>החפיסה נגמרה</p><h1>תיקו</h1></div>';
+    body += '<p class="tip">משחק חוזר מתחילים מהטלפון של מנהל המשחק.</p>';
+  } else if (phase === 'reveal') {
+    const res = G.res && typeof G.res === 'object' ? G.res : {}, q = res.q && typeof res.q === 'object' ? res.q : {}, st = String(res.status);
+    const card = Array.isArray(G.card) ? G.card : [0, '', ''];
+    const v = res.bought ? ['ok', 'נקנה', `הקלף נכנס לציר של ${an} בלי ניחוש`]
+      : st === 'kept' ? ['ok', 'בול!', `הקלף נשאר בציר של ${an}`]
+      : st === 'ask' ? ['ok', 'המקום נכון', 'נשאר לאשר שם ומבצע']
+      : st === 'ask-ch' ? ['no', res.pos ? 'לא הפעם' : 'לא שם', `המקום של ${cn} נכון. נשאר לאשר שם ומבצע`]
+      : st === 'stolen' ? ['no', res.pos ? 'לא הפעם' : 'לא שם', `הערעור הצליח: הקלף עובר לציר של ${cn}`]
+      : ['no', res.pos ? 'לא הפעם' : 'לא שם', 'הקלף יוצא מהמשחק'];
+    const yesNo = (title, key, val, plus) => `<div class="sheet"><h2>${title}</h2><div class="row"><button class="btn small ${val === true ? 'gold' : 'ghost'}" data-gq="${key}:1">${val === true ? '✓ ' : ''}נכון${plus || ''}</button><button class="btn small ghost ${val === false ? 'picked' : ''}" data-gq="${key}:0">${val === false ? '✓ ' : ''}לא</button></div></div>`;
+    const asks = (q.me ? yesNo(`${an}: שם השיר והמבצע נאמרו נכון, לפני ההיפוך?`, 'names', res.names) : '')
+      + (q.ch && chP ? yesNo(`${cn}: שם השיר והמבצע נאמרו נכון, לפני ההיפוך?`, 'chnames', res.chn) : '')
+      + (q.bonus ? yesNo(`${an}: שם השיר והמבצע נאמרו נכון?`, 'bonus', G.bonus, ' · +<span class="coin">●</span>') : '');
+    const shown = st === 'stolen' && chP ? chP : act, a = ui.anim;
+    const same = (c) => c[0] === card[0] && c[1] === card[1] && c[2] === card[2];
+    body = `<p class="verdict ${v[0]} ${a ? 'late' : ''}">${v[1]}</p><p class="sub ${a ? 'late' : ''}">${v[2]}</p>
+<div class="flipwrap ${a ? 'go' : ''}"><div class="big ${decade(tvNum(card[0]))}"><b dir="auto">${tvTxt(card[1])}</b><span class="num">${tvNum(card[0])}</span><i dir="auto">${tvTxt(card[2])}</i></div>${a ? '<div class="cardback">?</div>' : ''}</div>
+${res.hit ? '<p class="yearhit">השנה המדויקת! +<span class="coin">●</span></p>' : ''}
+<p class="hint center">שנה שגויה על הקלף? מתקנים בטלפון של מנהל המשחק.</p>
+${asks}<p class="q">הציר של ${tvTxt(shown.name)}</p>${rows(shown, same)}
+<div class="dock"><div><button class="btn" data-act="g-next" ${q.wait || g.wait ? 'disabled' : ''}>${q.wait ? 'קודם עונים: שם ומבצע נכונים?' : 'הבא בתור'}</button></div></div>`;
+  } else if (phase === 'ready') {
+    body = mine
+      ? `<div class="ready"><p>התור שלך</p><h1>${tvTxt(I.name)}</h1></div><p class="q">הציר שלך<small>${cardsOf(I).length} מתוך ${goal} קלפים</small></p>${rows(I)}
+<div class="dock"><div class="col"><button class="btn" data-act="g-go" ${busy}>▶ מוכנים, נגן את השיר</button><button class="btn ghost small" data-act="g-buy" ${tok < 3 || g.wait ? 'disabled' : ''}>קלף בלי לנחש, במקום להאזין <span class="coin">●●●</span></button></div></div>`
+      : `<div class="ready"><p>התור של</p><h1>${an}</h1></div><p class="tip">מחכים ש${an} ילחץ "מוכנים". בתור שלך המסך הזה יתחלף לבד.</p><p class="q">הציר שלך<small>${cardsOf(I).length} מתוך ${goal} קלפים</small></p>${rows(I)}`;
+  } else if (mine) {
+    const hint = L === 'o' ? 'מזהים את השיר? אומרים בקול שם ומבצע ומסמנים, לפני ההיפוך. תשובה נכונה שווה אסימון.'
+      : L === 'p' ? 'רמת פרו: הקלף נשאר רק אם המקום נכון וגם נאמרו בקול שם השיר והמבצע, לפני ההיפוך.'
+      : 'רמת מומחה: הקלף נשאר רק אם המקום נכון, נאמרו בקול שם השיר והמבצע, ונכתבה השנה המדויקת. הכול לפני ההיפוך.';
+    const yb = !G.bound ? '' : L === 'e' ? yearBox('השנה המדויקת', 'ברמת מומחה הקלף נשאר רק עם השנה המדויקת. כותבים לפני ההיפוך.')
+      : L === 'o' ? yearBox('יודעים את השנה המדויקת?', 'רשות. מקלידים לפני ההיפוך, וקליעה בול שווה אסימון נוסף.') : '';
+    body = `<p class="turn">התור שלך<b>${tvTxt(I.name)}</b></p>
+<div class="deckcard">${G.bound ? '<p class="live">השיר מתנגן</p><p class="hint">מקשיבים ובוחרים מקום בציר. השם נחשף רק כשהופכים.</p>' : '<p class="hint">השיר נטען…</p>'}
+<div class="acts"><button data-act="g-skip" ${tok < 1 || chP || !G.bound || !tvNum(G.song) || g.wait ? 'disabled' : ''}>שיר אחר <span class="coin">●</span></button>${L === 'o' ? `<button data-act="g-claim" class="${G.claim ? 'on' : ''}" ${!G.bound || chP ? 'disabled' : ''}>${G.claim ? '✓ נאמרו שם ומבצע' : 'אומרים שם ומבצע'}</button>` : ''}</div>
+<p class="hint">${hint}</p></div>
+${yb}<p class="q">איפה השיר בציר הזמן?<small>הציר שלך · ${cardsOf(I).length} קלפים${chP ? ` · ${cn} מערער, אי אפשר לשנות` : ''}</small></p>${line(I, !!G.bound && !chP, true)}
+${G.slot == null ? '' : `<div class="dock"><div><button class="btn" data-act="g-flip" ${G.flip && !g.wait ? '' : 'disabled'}>הופכים</button></div></div>`}`;
+  } else {
+    const canCh = !chP && G.slot != null && tok >= 1 && !!G.bound;
+    const extra = L === 'o' ? '' : ` ברמת ${LEVELS[L].name} צריך גם לומר בקול שם ומבצע${L === 'e' ? ' ולכתוב את השנה המדויקת' : ''}, וערעור שמצליח מחזיר את האסימון.`;
+    const box = iCh ? `<p class="warn">${G.ch ? 'הערעור שלך נרשם. מחכים להיפוך.' : 'הערעור שלך נפתח בטלפון של מנהל המשחק.'}</p><button class="btn ghost small" data-act="g-unch" ${busy}>ביטול הערעור</button>`
+      : g.asking && canCh ? `<p class="warn">בוחרים למטה מקום אחר בציר של ${an}. אם ${an} טעה והמקום שלך נכון, הקלף עובר אליך.${extra}</p><button class="btn ghost small" data-act="g-ask-cancel">ביטול</button>`
+      : `<button class="btn small gold" data-act="g-ask" ${canCh ? '' : 'disabled'}>ערעור <span class="coin">●</span></button><p class="hint">${chP ? `${cn} כבר מערער.` : G.slot == null ? `אפשר לערער אחרי ש${an} בוחר מקום.` : tok < 1 ? 'אין לך אסימון לערעור.' : `חושבים ש${an} טעה? ערעור עולה אסימון.`}</p>`;
+    body = `<p class="turn">התור של<b>${an}</b></p>
+<div class="deckcard"><p class="hint" style="margin:0 0 10px">${G.slot == null ? `${an} מקשיב ובוחר מקום בציר.` : `${an} בחר מקום. עוד לא הפכו.`}</p>${box}</div>
+${iCh && L === 'e' ? yearBox('השנה המדויקת', 'ערעור ברמת מומחה דורש גם את השנה המדויקת.') : ''}
+<p class="q">הציר של ${an}<small>${cardsOf(act).length} קלפים</small></p>${line(act, g.asking && canCh, false)}`;
+  }
+  return `${top}${scores}${warn}${body}`;
 }
 
+function guestTap(e) {
+  const t = e.target.closest('[data-act],[data-gslot],[data-gwho],[data-gq]');
+  if (!t || t.disabled) return;
+  const d = t.dataset, G = g.G || {};
+  if (d.gwho != null) {
+    const ps = gPlayers(), i = +d.gwho;
+    if (ps[i]) { g.p = i; g.name = String(ps[i].name); gSave(); gSend('hi'); keepAwake(); }
+  } else if (d.gslot != null) {
+    const i = +d.gslot;
+    if (tvNum(G.turn) === g.p) { G.slot = i; gSend('slot', i); }             // shown at once; the host confirms
+    else if (g.asking) { g.asking = false; gMove('challenge', i); }
+    fx.tap();
+  } else if (d.gq) {
+    const [k, v] = d.gq.split(':');
+    gSend(k, v === '1'); fx.tap();
+  } else switch (d.act) {
+    case 'g-leave': g.quit = true; break;
+    case 'g-leave-no': g.quit = false; break;
+    case 'g-leave-yes': gLeave(); window.scrollTo(0, 0); break;
+    case 'g-go': gMove('go'); keepAwake(); window.scrollTo(0, 0); break;
+    case 'g-buy': gMove('buy'); break;
+    case 'g-skip': gMove('skip'); break;
+    case 'g-claim': G.claim = !G.claim; gSend('claim', !!G.claim); break;
+    case 'g-flip': gMove('flip'); break;
+    case 'g-ask': g.asking = true; break;
+    case 'g-ask-cancel': g.asking = false; break;
+    case 'g-unch': gMove('unchallenge'); break;
+    case 'g-next': gMove('next'); window.scrollTo(0, 0); break;
+    default: return;
+  }
+  render();
+}
 
 // ── rules ──
 const years = (p) => p.cards.map((id) => BY.get(id).y);
@@ -928,7 +1248,7 @@ function start() {
 function newTurn() {
   au.pause();
   S.n++; S.slot = null; S.guess = null; S.challenge = null; S.claim = false; S.result = null; S.bonus = null; S.phase = 'ready'; S.cur = null;
-  ui.asking = null; ui.buy = false; ui.msg = ''; ui.fix = false;
+  ui.asking = null; ui.buy = false; ui.msg = ''; ui.fix = false; ui.changed = false;
   if (S.mode === 'sp') return;
   S.cur = S.deck.pop() || null;
   if (!S.cur) return finish();
@@ -1065,6 +1385,8 @@ ${DECKS.length > 1 ? `<div class="chips">${DECKS.map((d, i) => `<button data-dec
 <div class="chips">${all.map((d) => `<button data-dec="${d}" class="${offDecades.includes(d) ? '' : 'on'}"><span class="num">${d}</span></button>`).join('')}</div>
 <p class="${short ? 'warn' : 'how'}" style="margin:0">${short ? `נשארו רק ${songs.length} שירים. צריך לפחות ${minPool()}: מדליקים עוד חפיסה או עשור.` : `<b class="num">${songs.length}</b> שירים במשחק${unsure ? `, מתוכם <span class="num">${unsure}</span> עם שנה שלא אומתה מול מקור שני` : ''}.`}</p></div>`;
   return `<div class="hero"><h1>שנת<span>ו</span>ן</h1><p>שומעים שיר, מנחשים איפה הוא על ציר הזמן</p></div>
+<div class="box"><h2>מצטרפים למשחק קיים</h2><p class="how">מישהו כבר פתח משחק על הטלוויזיה? מקלידים את הקוד שמופיע על המסך, ומשחקים את התור שלכם מהטלפון הזה.</p><div class="name" style="margin-top:10px"><input data-joincode inputmode="numeric" maxlength="4" placeholder="קוד מהטלוויזיה" autocomplete="off" dir="ltr"><button class="lvl" data-act="join">הצטרפות</button></div></div>
+<p class="q" style="margin-top:4px">משחק חדש</p>
 <div class="box"><h2>מי משחק, ובאיזו רמה</h2>
 ${setup.names.map((n, i) => { const lv = LEVELS[setup.levels[i]] ? setup.levels[i] : 'o'; return `<div class="name"><input data-name="${i}" value="${esc(n)}" placeholder="שחקן או קבוצה ${i + 1}" maxlength="18" autocomplete="off"><button class="lvl l-${lv}" data-level="${i}" aria-label="רמה: ${LEVELS[lv].name}. לחיצה מחליפה">${LEVELS[lv].name}</button>${setup.names.length > 2 ? `<button data-del="${i}" aria-label="הסרה">×</button>` : ''}</div>`; }).join('')}
 <p class="how" style="margin:2px 0 10px">לחיצה על הרמה מחליפה אותה. <b>מקורי</b>: מקום נכון בציר. <b>פרו</b>: גם שם ומבצע. <b>מומחה</b>: גם שנה מדויקת. אפשר רמה שונה לכל שחקן.</p>
@@ -1234,7 +1556,7 @@ function viewListen() {
   const c = S.challenge ? S.players[S.challenge.p] : null, CL = c ? lvl(c) : 'o';
   const player = sp
     ? (ui.busy ? '<p class="hint">בודק מה מתנגן…</p>'
-      : s ? `<p class="live">השיר מתנגן בספוטיפיי</p>${ui.dev ? `<p class="hint" style="margin-top:0">מתנגן ב: <b dir="auto">${esc(ui.dev)}</b></p>` : ''}<p class="hint">מקשיבים ובוחרים מקום בציר. השם נחשף רק כשהופכים.</p>${tvSpCta()}<div class="acts"><button data-act="pp">${ui.paused ? 'המשך ניגון' : 'עצירה'}</button><button data-act="sync">סנכרון</button><button data-act="devices">מכשיר ניגון</button></div>`
+      : s ? `<p class="live">השיר מתנגן בספוטיפיי</p>${ui.dev ? `<p class="hint" style="margin-top:0">מתנגן ב: <b dir="auto">${esc(ui.dev)}</b></p>` : ''}${ui.changed ? '<p class="warn" style="margin-bottom:6px">בספוטיפיי מתנגן עכשיו שיר אחר מזה שהמשחק קלט.</p><button class="btn small" data-act="sync">לעבור לשיר שמתנגן עכשיו</button>' : ''}<p class="hint">מקשיבים ובוחרים מקום בציר. השם נחשף רק כשהופכים.</p>${tvSpCta()}<div class="acts"><button data-act="pp">${ui.paused ? 'המשך ניגון' : 'עצירה'}</button><button data-act="sync">סנכרון</button><button data-act="devices">מכשיר ניגון</button></div>`
       : `<p class="warn">${ui.msg || 'לוחצים סנכרון כדי לבדוק מה מתנגן.'}</p><button class="btn small" data-act="sync">סנכרון</button>`)
     : clip
     ? `<button class="play ${au.paused ? '' : 'on'}" data-act="play" aria-label="נגן">${au.paused ? '▶' : '❚❚'}</button><div class="bar"><div id="prog"></div></div><p class="hint">קטע של חצי דקה מהשיר, חוזר על עצמו עד התור הבא.</p>`
@@ -1330,12 +1652,18 @@ ${w.cards.map((id) => tcard(id)).join('')}${again}`;
 }
 
 function render() {
-  if (TVMODE) { app.innerHTML = viewTV(); ui.anim = false; const first = $('[autofocus]'); if (first) first.focus(); return; }
+  if (TVMODE) { app.innerHTML = viewTV(); tvFit(); ui.anim = false; const first = $('[autofocus]'); if (first) first.focus(); return; }
+  if (gOn()) {          // a player's phone: the year being typed keeps its place across the redraw
+    const a = document.activeElement, typing = !!(a && a.dataset && a.dataset.gguess != null), val = typing ? a.value : '';
+    app.innerHTML = viewGuest(); ui.anim = false;
+    if (typing) { const n = $('[data-gguess]'); if (n) { n.value = val; n.focus(); } }
+    return;
+  }
   save();
   // a redraw while someone is typing a year (the clip's own events cause one) must not take the keyboard away
   const f = document.activeElement, fd = f && f.dataset;
   const keep = !fd ? null : fd.guess ? `[data-guess="${fd.guess}"]` : fd.fix != null ? '[data-fix]' : fd.name != null ? `[data-name="${fd.name}"]`
-    : fd.client != null ? '[data-client]' : fd.tvcode != null ? '[data-tvcode]' : null;
+    : fd.client != null ? '[data-client]' : fd.tvcode != null ? '[data-tvcode]' : fd.joincode != null ? '[data-joincode]' : null;
   const typed = keep ? f.value : '';
   app.innerHTML = (!S ? viewSetup() : S.phase === 'over' ? viewOver() : S.phase === 'reveal' ? viewReveal() : S.phase === 'ready' ? viewReady() : viewListen())
     + (S && ui.peek != null ? viewPeek() : '') + (ui.sheet && (S || ui.sheet === 'devices') ? viewSheet() : '');
@@ -1349,6 +1677,8 @@ app.addEventListener('input', (e) => {
   const d = e.target.dataset;
   if (d.name != null) setup.names[d.name] = e.target.value;
   if (d.client != null) { clientId = e.target.value.replace(/[^0-9a-z]/gi, ''); LS.set('shnaton-client', clientId); }
+  if (d.gguess != null) { g.guess = e.target.value; gSend('guess', validYear(e.target.value) || null); return; }
+  if (d.joincode != null) { const v = e.target.value.replace(/\D/g, ''); if (v.length === 4) { gJoin(v); window.scrollTo(0, 0); render(); } return; }
   if (d.tvcode != null) { const v = e.target.value.replace(/\D/g, ''); if (v.length === 4) { tv.code = v; tv.own = false; tvConnect(); render(); return; } }   // the fourth digit connects
   if (d.guess && S) {
     const y = validYear(e.target.value) || null;
@@ -1361,10 +1691,11 @@ app.addEventListener('input', (e) => {
 app.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter') return;
   const d = e.target.dataset || {};
-  if (d.fix != null) { const b = $('[data-act=fix-save]'); if (b) b.click(); } else if (d.guess) e.target.blur();
+  if (d.fix != null) { const b = $('[data-act=fix-save]'); if (b) b.click(); } else if (d.guess || d.gguess != null) e.target.blur();
 });
 
 app.addEventListener('click', (e) => {
+  if (gOn() && !TVMODE) { guestTap(e); return; }
   const t = e.target.closest('[data-act],[data-slot],[data-who],[data-goal],[data-del],[data-peek],[data-tok],[data-level],[data-deck],[data-dec],[data-dev]');
   if (!t || t.disabled) return;
   const d = t.dataset;
@@ -1403,6 +1734,8 @@ app.addEventListener('click', (e) => {
     case 'claim-late': S.claim = true; break;
     case 'tv-on': { const i = $('[data-tvcode]'), v = i ? i.value.replace(/\D/g, '') : ''; if (v.length !== 4) { if (i) i.style.borderColor = 'var(--bad)'; return; } tv.code = v; tv.own = false; tvConnect(); break; }
     case 'tv-off': tvOff(); break;
+    case 'join': { const i = $('[data-joincode]'), v = i ? i.value.replace(/\D/g, '') : ''; if (v.length !== 4) { if (i) i.style.borderColor = 'var(--bad)'; return; } gJoin(v); window.scrollTo(0, 0); break; }
+    case 'invite': ui.invite = true; try { if (navigator.share) navigator.share({ title: 'שנתון', text: 'מצטרפים למשחק שנתון מהטלפון שלכם', url: 'https://' + PUBLIC + '/?join=' + tv.code }).catch(() => {}); } catch (e) {} break;
     case 'tv-own': tv.own = !tv.own; break;
     case 'devices': ui.sheet = 'devices'; ui.quit = false; devLoad(); return;
     case 'tv-mode': LS.set('shnaton-tvmode', '1'); location.search = '?tv'; return;
@@ -1456,8 +1789,12 @@ au.addEventListener('pause', tvPush);
 au.addEventListener('pause', listenRender);
 au.addEventListener('error', () => { if (au.getAttribute('src')) { clipErrors++; listenRender(); } });
 
-if (TVMODE) { S = null; tvStart(); } else if (tv.code) tvConnect();
-if (S && (S.phase === 'listen' || S.phase === 'ready') && S.mode !== 'sp') loadClip();
+const joinQ = new URLSearchParams(location.search).get('join') || '';
+if (TVMODE) { S = null; tvStart(); }
+else if (/^\d{4}$/.test(joinQ)) { gJoin(joinQ); history.replaceState(null, '', REDIRECT); }      // a link a host sent
+else if (gOn()) gJoin(g.code);
+else if (tv.code) tvConnect();
+if (!gOn() && S && (S.phase === 'listen' || S.phase === 'ready') && S.mode !== 'sp') loadClip();
 render();
 const qs = new URLSearchParams(location.search), code = qs.get('code'), state = qs.get('state') || '';
 const forTv = /^tv\d{4}$/.test(state);          // this approval was asked for the TV: Spotify's answer goes there, not to this phone
@@ -1477,7 +1814,7 @@ if (code && forTv) {
     .then(() => { ui.spMsg = ''; }, () => { ui.spMsg = 'ההתחברות נכשלה (' + (authError || 'אין תשובה') + '). בודקים שה־Redirect URI באפליקציה בספוטיפיי זהה בדיוק לכתובת שמופיעה כאן.'; })
     .then(render);
 }
-if (!TVMODE && tok && S && S.mode === 'sp') devNow();
+if (!TVMODE && !gOn() && tok && S && S.mode === 'sp') devNow();
 </script>
 </body>
 </html>
