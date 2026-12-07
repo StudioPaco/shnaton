@@ -18,7 +18,7 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; background: var(--bg); }
 body { font-family: Heebo, "Segoe UI", Arial, sans-serif; color: var(--text); font-size: 16px; line-height: 1.4; }
-#app { max-width: 520px; margin: 0 auto; padding: 14px 16px 180px; min-height: 100vh; }
+#app { max-width: 520px; margin: 0 auto; padding: 14px 16px 180px; min-height: 100vh; overflow-x: hidden; overflow-x: clip; }   /* an entrance that grows past the edge must not widen the page */
 button, input, a.btn { font: inherit; }
 button { cursor: pointer; }
 h1, h2, p { margin: 0; }
@@ -99,7 +99,7 @@ h1, h2, p { margin: 0; }
 .dock .btn.ghost { flex: 0 0 34%; background: var(--bg); }
 
 /* reveal */
-.verdict { text-align: center; font-size: 34px; font-weight: 900; margin: 6px 0 2px; }
+.verdict { text-align: center; font-size: 34px; font-weight: 900; width: fit-content; margin: 6px auto 2px; }
 .verdict.ok { color: var(--ok); } .verdict.no { color: var(--bad); }
 .sub { text-align: center; color: var(--dim); margin-bottom: 14px; }
 .big { border-radius: 24px; background: var(--tint); color: #1c2230; text-align: center; padding: 22px 18px; }
@@ -174,7 +174,7 @@ textarea.fixes { display: block; width: 100%; border-radius: 10px; border: 1.5px
 .yearhit { text-align: center; color: #ffd166; font-weight: 900; font-size: 18px; margin: 12px 0 0; }
 /* the TV: a second screen the phone drives. Sizes are in vh so it reads from the sofa on any set. */
 body.tvmode #app { max-width: none; padding: 0; min-height: 100vh; }
-.tv { height: 100vh; display: flex; flex-direction: column; padding: 2.4vh 2.4vw; overflow: hidden; font-size: 2.6vh; }
+.tv { position: relative; height: 100vh; display: flex; flex-direction: column; padding: 2.4vh 2.4vw; overflow: hidden; font-size: 2.6vh; }
 .tvtop { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2vh; color: var(--dim); }
 .tvlogo { font-size: 4.6vh; font-weight: 900; color: var(--text); }
 .tvlogo span, .tvwait h1 span { color: var(--hot); }
@@ -195,10 +195,10 @@ body.tvmode #app { max-width: none; padding: 0; min-height: 100vh; }
 .tvstage .big i { font-size: 3.4vh; }
 .tvstage .tvsub { margin-top: 2vh; color: var(--text); }
 .tvstage .yearhit { font-size: 3.4vh; }
-.tvdisc { width: 22vh; height: 22vh; border-radius: 50%; background: var(--hot); box-shadow: 0 0 0 2vh rgba(255,79,139,.16); animation: pulse 1.2s ease-in-out infinite; margin-bottom: 4vh; }
+.tvdisc { border-radius: 50%; }
 /* every timeline is measured after it is drawn and shrunk until it fits its panel (tvFit), so nothing runs off the screen */
 .tvcols { flex: 1; min-width: 0; min-height: 0; display: grid; gap: 1.6vw; grid-template-rows: minmax(0, 1fr); }
-.tvcol { --k: 1; background: var(--panel); border-radius: 2.4vh; padding: 1.6vh 1vw; border: .4vh solid transparent; min-width: 0; min-height: 0; max-height: 100%; align-self: start; display: flex; flex-direction: column; overflow: hidden; }
+.tvcol { --k: 1; background: var(--panel); border-radius: 2.4vh; padding: 1.6vh 1vw; border: .4vh solid transparent; min-width: 0; min-height: 0; max-height: 100%; align-self: start; display: flex; flex-direction: column; }
 .tvcol.on { border-color: var(--hot); }
 .tvrows { flex: 1 1 auto; min-height: 0; overflow: hidden; }
 /* four players and more: the one in turn gets the whole height, the others stand beside it with their years only */
@@ -258,6 +258,119 @@ body.tvmode #app { max-width: none; padding: 0; min-height: 100vh; }
 .win { text-align: center; padding: 40px 0 20px; }
 .win p { color: var(--dim); }
 .win h1 { font-size: 54px; font-weight: 900; line-height: 1.05; margin: 6px 0 4px; color: var(--hot); overflow-wrap: anywhere; }
+
+/* ── motion ──
+   A moment of the game enters once: the class "enter" (a new screen) or "go" (a card just turned) is on for one drawing only.
+   What keeps moving (bars, record, fireworks) takes its phase from the clock, so a redraw does not restart it. */
+@keyframes pop { 0% { transform: scale(.55); opacity: 0; } 60% { transform: scale(1.1); opacity: 1; } 100% { transform: none; opacity: 1; } }
+@keyframes stamp { 0% { transform: scale(2.4) rotate(-9deg); opacity: 0; } 55% { transform: scale(.92) rotate(-2deg); opacity: 1; } 100% { transform: none; opacity: 1; } }
+@keyframes badge { 0% { transform: scale(2.2) rotate(-24deg); opacity: 0; } 100% { transform: rotate(-6deg); opacity: 1; } }
+@keyframes shake { 10%, 90% { transform: translateX(-3px); } 20%, 80% { transform: translateX(6px); } 30%, 50%, 70% { transform: translateX(-10px); } 40%, 60% { transform: translateX(10px); } }
+@keyframes tvshake { 10%, 90% { transform: translateX(-.3vw); } 20%, 80% { transform: translateX(.6vw); } 30%, 50%, 70% { transform: translateX(-1.1vw); } 40%, 60% { transform: translateX(1.1vw); } }
+@keyframes rise { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes slidein { from { transform: translateY(-16px) scale(.9); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes flash { 0% { opacity: 0; } 18% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes ring { 0% { opacity: 0; transform: scale(.96); } 25% { opacity: 1; } 100% { opacity: 0; transform: scale(1.07); } }
+@keyframes eq { 0%, 100% { transform: scaleY(.22); } 50% { transform: scaleY(1); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes shine { to { background-position: -200% 0; } }
+@keyframes spark { 0% { transform: translate(0, 0) scale(1); opacity: 0; } 8% { opacity: 1; } 70% { opacity: 1; } 100% { transform: translate(var(--x), var(--y)) scale(.25); opacity: 0; } }
+@keyframes breathe { 50% { opacity: .3; } }
+@keyframes bump { 40% { transform: scale(1.6); } }
+@keyframes chipok { 30% { transform: scale(1.12); border-color: var(--ok); box-shadow: 0 0 0 5px rgba(61,220,151,.28); } }
+@keyframes chipno { 20%, 60% { transform: translateX(-5px); border-color: var(--bad); } 40%, 80% { transform: translateX(5px); border-color: var(--bad); } }
+
+#app.enter .ready h1, #app.enter .win h1 { animation: pop .5s cubic-bezier(.2,.9,.3,1.3) both; }
+#app.enter .ready p, #app.enter .turn, #app.enter .deckcard, #app.enter .guessbox { animation: rise .35s both; }
+#app.enter .guessbox { animation-delay: .08s; }
+.slot.pop { animation: pop .3s both; }
+.eq { display: inline-flex; align-items: flex-end; gap: 3px; height: 16px; vertical-align: baseline; margin-inline-start: 10px; }
+.eq i, .tveq i { width: 4px; height: 100%; border-radius: 2px; background: var(--hot); transform-origin: bottom; animation: eq .9s ease-in-out infinite; }
+.verdict.late { animation: stamp .5s .62s cubic-bezier(.2,.9,.3,1.3) both; }
+/* the card that was just turned: what happened to it is marked on the card itself */
+.flipwrap.go.lose { animation: shake .5s .7s both; }
+.flipwrap.go.win::after, .flipwrap.go.steal::after { content: ""; position: absolute; inset: 0; border-radius: 24px; pointer-events: none; opacity: 0; box-shadow: 0 0 0 6px rgba(61,220,151,.9), 0 0 60px 12px rgba(61,220,151,.6); animation: ring 1.1s .66s both; }
+.flipwrap.go.steal::after { box-shadow: 0 0 0 6px rgba(255,209,102,.9), 0 0 60px 12px rgba(255,209,102,.55); }
+.big { position: relative; }
+.big.gone > b, .big.gone > .num, .big.gone > i, .big.gone > a { opacity: .5; }
+.badge { position: absolute; top: -12px; inset-inline-end: 12px; padding: 5px 13px; border-radius: 20px; font-size: 14px; font-weight: 900; color: #fff; transform: rotate(-6deg); box-shadow: 0 4px 12px rgba(0,0,0,.3); white-space: nowrap; }
+.badge.ok { background: #129a63; } .badge.no { background: #e0483c; } .badge.gold { background: #ffd166; color: #1c2230; }
+.flipwrap.go .badge { animation: badge .4s .85s cubic-bezier(.2,.9,.3,1.3) both; }
+.flash { position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: 0; animation: flash 1.1s .6s both; }
+.flash.win { background: radial-gradient(circle at 50% 40%, rgba(61,220,151,.5), transparent 70%); }
+.flash.lose { background: radial-gradient(circle at 50% 40%, rgba(255,107,94,.5), transparent 70%); }
+.flash.steal { background: radial-gradient(circle at 50% 40%, rgba(255,209,102,.5), transparent 70%); }
+.burst { position: absolute; left: 50%; top: 50%; width: 0; height: 0; z-index: 2; pointer-events: none; }
+.burst i { position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 50%; opacity: 0; animation: spark .95s cubic-bezier(.1,.7,.3,1) both; }
+.fireworks { position: fixed; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
+.fireworks .burst i { animation-duration: 1.7s; animation-iteration-count: infinite; }
+.tc.in { animation: slidein .45s .78s both; }
+.chip.gain { animation: chipok 1.1s .75s both; }
+.chip.miss { animation: chipno .5s .75s both; }
+/* the end of the game */
+.trophy { display: block; width: 92px; height: 92px; margin: 0 auto 4px; filter: drop-shadow(0 6px 18px rgba(255,209,102,.45)); }
+#app.enter .trophy, .tv.enter .trophy { animation: pop .7s .1s cubic-bezier(.2,.9,.3,1.3) both; }
+.gold { color: #ffd166 !important; }
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .gold { background: linear-gradient(100deg, #ffd166 15%, #fff7da 35%, #ffd166 55%, #ff9f43 75%, #ffd166 95%); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: shine 2.6s linear infinite !important; }
+}
+.rank { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 14px; background: var(--panel); margin: 6px 0; border: 1.5px solid transparent; }
+.rank.first { border-color: #ffd166; }
+.rank b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; }
+.rank u { text-decoration: none; font-size: 12px; letter-spacing: 1px; }
+.rank .num { font-size: 24px; } .rank .num small { font-size: 14px; color: var(--dim); }
+.medal { flex: none; width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-style: normal; font-weight: 900; font-size: 16px; color: #1c2230; background: #5b657c; }
+.medal.m1 { background: #ffd166; } .medal.m2 { background: #d5dbe8; } .medal.m3 { background: #dd9d6e; }
+#app.enter .rank { animation: rise .4s both; }
+
+/* buttons stand where they are used: guesses in one box, the open question in the bar under the thumb */
+.guessbox { background: var(--panel); border-radius: 22px; padding: 14px 16px; margin: 14px 0; }
+.guessbox > .hint { margin: 0; }
+.guessbox .grow { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+.guessbox .grow button { flex: 1; min-width: 0; min-height: 48px; border-radius: 12px; border: 1.5px solid var(--line); background: transparent; color: var(--text); font-size: 15px; font-weight: 700; }
+.guessbox .grow button.on { border-color: #ffd166; color: #ffd166; background: rgba(255,209,102,.12); }
+.guessbox .grow button:disabled { opacity: .35; }
+.guessbox .grow label { flex: 1; min-width: 0; font-weight: 700; font-size: 15px; }
+.guessbox input { flex: none; width: 96px; height: 48px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--bg); color: var(--text); font-family: "Barlow Condensed", "Arial Narrow", Impact, sans-serif; font-weight: 700; font-size: 26px; text-align: center; direction: ltr; }
+.guessbox input:focus { outline: none; border-color: var(--hot); }
+.dock.ask { background: var(--bg); border-top: 1.5px solid var(--line); box-shadow: 0 -12px 26px rgba(0,0,0,.4); padding-top: 12px; }
+.dockq { font-weight: 900; font-size: 16px; text-align: center; line-height: 1.25; }
+.dock .col .row .btn { flex: 1; }
+.btn.yes { background: var(--ok); color: #10231b; }
+.btn.nope { background: var(--bg); color: var(--text); border: 1.5px solid var(--bad); }
+.dock .btn:disabled.wait { opacity: .6; font-weight: 700; font-size: 16px; background: var(--panel); color: var(--dim); border: 1.5px dashed var(--line); }
+
+/* the TV */
+.tv .flash { position: absolute; }
+.tv.enter .tvstage h2 { animation: pop .6s cubic-bezier(.2,.9,.3,1.3) both; }
+.tv.enter .tvstage > p:not(.late) { animation: rise .4s both; }
+.tvcol { position: relative; }
+.tvcol.on::after { content: ""; position: absolute; inset: -.4vh; border-radius: 2.6vh; box-shadow: 0 0 3.4vh .5vh rgba(255,79,139,.6); pointer-events: none; animation: breathe 2.2s ease-in-out infinite; }
+.tvdisc { position: relative; width: 24vh; height: 24vh; margin-bottom: 2.4vh; animation: none; box-shadow: 0 0 0 1.4vh rgba(255,79,139,.16);
+  background: radial-gradient(circle, var(--hot) 0 17%, #0c0f18 17.5% 19%, #1c2233 19.5% 31%, #0c0f18 31.5% 33%, #1c2233 33.5% 45%, #0c0f18 45.5% 47%, #1c2233 47.5% 59%, #0c0f18 59.5% 61%, #1c2233 61.5% 100%); }
+.tvdisc::before { content: ""; position: absolute; inset: 0; border-radius: 50%; animation: spin 2.6s linear infinite; animation-delay: inherit;
+  background: radial-gradient(circle at 50% 26%, rgba(255,255,255,.85) 0 2.4%, transparent 2.8%);
+  background: radial-gradient(circle at 50% 26%, rgba(255,255,255,.85) 0 2.4%, transparent 2.8%), conic-gradient(from 0deg, transparent 0 6%, rgba(255,255,255,.2) 11%, transparent 17% 50%, rgba(255,255,255,.14) 57%, transparent 64%); }
+.tvdisc::after { content: ""; position: absolute; left: 50%; top: 50%; width: 2.2vh; height: 2.2vh; margin: -1.1vh; border-radius: 50%; background: var(--panel); }
+.tveq { display: flex; align-items: flex-end; gap: .9vh; height: 6vh; margin-bottom: 2.4vh; }
+.tveq i { width: 1.3vh; border-radius: .7vh; }
+.tvstill .tvdisc::before, .tvstill .tveq i { animation-play-state: paused; }
+.tvslot.pop { animation: pop .45s both; }
+.tvstage .flipwrap { width: 100%; perspective: 160vh; }
+.tv .cardback { border-radius: 3vh; font-size: 22vh; }
+.tv .flipwrap.go.lose { animation: tvshake .55s .7s both; }
+.tv .flipwrap.go.win::after, .tv .flipwrap.go.steal::after { border-radius: 3vh; }
+.tv .badge { top: -2vh; inset-inline-end: 1.2vw; font-size: 2.8vh; padding: .8vh 1.4vw; border-radius: 3vh; }
+.tv .burst i { left: -.9vh; top: -.9vh; width: 1.8vh; height: 1.8vh; }
+.tv .tc.new { outline-width: .5vh; }
+.tv.go .tc.new, .tv.go .tvchip.new { animation: slidein .5s .85s both; }
+.tvhead .num.bump { animation: bump .6s 1s both; color: var(--ok); }
+.tv .trophy { width: 20vh; height: 20vh; margin-bottom: 1vh; }
+.tv .confetti { position: absolute; }
+.tv .confetti i { top: -4vh; width: 1.3vh; height: 2.2vh; border-radius: .3vh; animation-iteration-count: infinite; }
+.tv .fireworks { position: absolute; }
+.tvhead .medal { width: 4vh; height: 4vh; font-size: 2.6vh; margin-inline-end: .4vw; align-self: center; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } .flash, .burst, .fireworks { display: none; } }
 </style>
 </head>
 <body>
@@ -796,7 +909,7 @@ function viewTvBox() {
 }
 
 // ── on the TV: show what the phone sends ──
-let T = null, tvLast = 0, tvSound = false, tvLinks = [], tvSeen = '';
+let T = null, tvLast = 0, tvSound = false, tvLinks = [], tvSeen = '', tvSlots = '', tvGo = false, tvPop = false;
 let tvCode = LS.get('shnaton-tvcode') || '';
 const tvNum = (v) => (Number.isFinite(+v) ? +v : 0);
 const tvTxt = (v) => esc(String(v == null ? '' : v).slice(0, 90));      // what arrives is shown as text, never as markup
@@ -907,8 +1020,10 @@ function tvStart() {
     if (!m || typeof m.t !== 'number' || m.t <= tvLast || !m.s || typeof m.s !== 'object') return;
     tvLast = m.t; T = m.s;
     const res = T.res && typeof T.res === 'object' ? T.res : {}, key = T.phase + '|' + res.status + '|' + T.turn;
-    if (key !== tvSeen) {          // a new moment in the game: its sound, and the confetti at the end
-      tvSeen = key;
+    const slots = T.slot + '|' + (T.ch && typeof T.ch === 'object' ? T.ch.slot : '');
+    if (slots !== tvSlots) { tvSlots = slots; tvPop = true; }          // a place was just chosen on the timeline
+    if (key !== tvSeen) {          // a new moment in the game: its sound, its entrance, and the confetti at the end
+      tvSeen = key; tvGo = true;
       if (T.phase === 'over') { ui.anim = true; if (T.winner != null) fx.win(); }
       else if (T.phase === 'reveal') (res.status === 'kept' ? fx.ok : res.status === 'ask' || res.status === 'ask-ch' ? fx.tap : fx.no)();
     }
@@ -960,9 +1075,14 @@ ${sound}<button class="tvlink" data-act="tv-exit">יציאה ממצב טלווי
   const cardsOf = (p) => (Array.isArray(p.cards) ? p.cards : []).filter(Array.isArray).slice(0, 30);
   const row = (c, cls) => `<div class="tc ${decade(tvNum(c[0]))} ${cls}"><span class="num">${tvNum(c[0])}</span><span><b dir="auto">${tvTxt(c[1])}</b><i dir="auto">${tvTxt(c[2])}</i></span></div>`;
   const many = ps.length > 3;          // then only the player in turn shows whole cards
+  const oc = phase === 'reveal' ? outcome(String(res.status), res.bought) : '';
+  const won = phase === 'over' && T.winner != null && ps[tvNum(T.winner)] ? tvNum(T.winner) : -1;
+  const places = phase !== 'over' ? [] : ps.map((p, i) => i).sort((a, b) => (b === won) - (a === won) || cardsOf(ps[b]).length - cardsOf(ps[a]).length || a - b);
   const head = (p, i, n) => {
     const lv = LEVELS[p.level] && p.level !== 'o' ? `<em>${LEVELS[p.level].name}</em>` : '';
-    return `<div class="tvhead"><b>${tvTxt(p.name)}${Array.isArray(T.phones) && T.phones[i] ? '<i class="tvph"></i>' : ''}</b>${lv}<span class="num">${n}<small>/${goal}</small></span><u class="coin">${coins(Math.max(0, Math.min(MAX_TOKENS, tvNum(p.tokens))))}</u></div>`;
+    const medal = phase === 'over' ? `<i class="medal m${places.indexOf(i) + 1} num">${places.indexOf(i) + 1}</i>` : '';
+    const bump = tvGo && (oc === 'win' || oc === 'steal') && i === lead ? 'bump' : '';
+    return `<div class="tvhead">${medal}<b>${tvTxt(p.name)}${Array.isArray(T.phones) && T.phones[i] ? '<i class="tvph"></i>' : ''}</b>${lv}<span class="num ${bump}">${n}<small>/${goal}</small></span><u class="coin">${coins(Math.max(0, Math.min(MAX_TOKENS, tvNum(p.tokens))))}</u></div>`;
   };
   const small = (p, i) => {
     const cards = cardsOf(p);
@@ -974,8 +1094,8 @@ ${sound}<button class="tvlink" data-act="tv-exit">יציאה ממצב טלווי
     let rows = '';
     for (let k = 0; k <= cards.length; k++) {
       if (phase === 'listen' && i === turn) {
-        if (T.slot === k) rows += '<div class="tvslot on">השיר כאן?</div>';
-        else if (T.ch && T.ch.slot === k && chP) rows += `<div class="tvslot ch">${tvTxt(chP.name)} מערער: כאן</div>`;
+        if (T.slot === k) rows += `<div class="tvslot on ${tvPop ? 'pop' : ''}">השיר כאן?</div>`;
+        else if (T.ch && T.ch.slot === k && chP) rows += `<div class="tvslot ch ${tvPop ? 'pop' : ''}">${tvTxt(chP.name)} מערער: כאן</div>`;
       }
       if (k < cards.length) rows += row(cards[k], phase === 'reveal' && same(cards[k]) ? 'new' : '');
     }
@@ -984,7 +1104,7 @@ ${sound}<button class="tvlink" data-act="tv-exit">יציאה ממצב טלווי
   let stage;
   if (phase === 'over') {
     const w = T.winner != null && ps[tvNum(T.winner)] ? ps[tvNum(T.winner)] : null;
-    stage = w ? `<p>ניצחון</p><h2 class="hot">${tvTxt(w.name)}</h2><p class="tvsub"><span class="num">${cardsOf(w).length}</span> קלפים בציר</p>` : '<p>החפיסה נגמרה</p><h2>תיקו</h2>';
+    stage = w ? `${TROPHY}<p>ניצחון</p><h2 class="gold">${tvTxt(w.name)}</h2><p class="tvsub"><span class="num">${cardsOf(w).length}</span> קלפים בציר</p>` : '<p>החפיסה נגמרה</p><h2>תיקו</h2>';
   } else if (phase === 'reveal' && card) {
     const st = String(res.status), an = tvTxt(act.name), cn = chP ? tvTxt(chP.name) : '';
     const v = res.bought ? ['ok', 'נקנה', `הקלף נכנס לציר של ${an}`]
@@ -993,9 +1113,13 @@ ${sound}<button class="tvlink" data-act="tv-exit">יציאה ממצב טלווי
       : st === 'ask-ch' ? ['no', 'לא שם', `המקום של ${cn} נכון. מחכים לאישור: שם ומבצע`]
       : st === 'stolen' ? ['no', 'הערעור הצליח', `הקלף עובר לציר של ${cn}`]
       : ['no', res.pos ? 'לא הפעם' : 'לא שם', 'הקלף יוצא מהמשחק'];
-    stage = `<p class="verdict ${v[0]}">${v[1]}</p><div class="big ${decade(tvNum(card[0]))}"><b dir="auto">${tvTxt(card[1])}</b><span class="num">${tvNum(card[0])}</span><i dir="auto">${tvTxt(card[2])}</i></div><p class="tvsub">${v[2]}</p>${res.hit ? '<p class="yearhit">השנה המדויקת! +<span class="coin">●</span></p>' : ''}`;
+    const g1 = tvGo;
+    stage = `<p class="verdict ${v[0]} ${g1 ? 'late' : ''}">${v[1]}</p>
+<div class="flipwrap ${g1 ? 'go' : ''} ${oc}"><div class="big ${decade(tvNum(card[0]))} ${oc === 'lose' ? 'gone' : ''}">${outBadge(oc, cn)}<b dir="auto">${tvTxt(card[1])}</b><span class="num">${tvNum(card[0])}</span><i dir="auto">${tvTxt(card[2])}</i></div>${g1 ? '<div class="cardback">?</div>' : ''}${g1 && oc === 'win' ? burst(26, 34, 'vh', 0.66) : ''}</div>
+<p class="tvsub ${g1 ? 'late' : ''}">${v[2]}</p>${res.hit ? '<p class="yearhit">השנה המדויקת! +<span class="coin">●</span></p>' : ''}`;
   } else if (phase === 'listen') {
-    stage = `<div class="tvdisc"></div><p>התור של</p><h2>${tvTxt(act.name)}</h2><p class="tvsub">${typeof T.slot !== 'number' ? 'איפה השיר בציר הזמן?' : T.ch && chP ? `${tvTxt(chP.name)} מערער. הופכים?` : 'המקום נבחר. הופכים?'}</p>`;
+    const still = T.audio && typeof T.audio === 'object' && T.audio.playing === false;
+    stage = `<div class="${still ? 'tvstill' : ''}"><div class="tvdisc" style="animation-delay:-${((Date.now() / 1000) % 2.6).toFixed(2)}s"></div></div>${still ? '' : eq('tveq', 9)}<p>התור של</p><h2>${tvTxt(act.name)}</h2><p class="tvsub">${typeof T.slot !== 'number' ? 'איפה השיר בציר הזמן?' : T.ch && chP ? `${tvTxt(chP.name)} מערער. הופכים?` : 'המקום נבחר. הופכים?'}</p>`;
   } else {
     stage = Array.isArray(T.phones) && T.phones[turn] ? `<p>התור של</p><h2>${tvTxt(act.name)}</h2><p class="tvsub">לוחצים "מוכנים" בטלפון</p>` : `<p>הטלפון עובר אל</p><h2>${tvTxt(act.name)}</h2><p class="tvsub">מוכנים?</p>`;
   }
@@ -1006,8 +1130,8 @@ ${sound}<button class="tvlink" data-act="tv-exit">יציאה ממצב טלווי
   const play = many
     ? `<div class="tvplay">${col(ps[lead], lead)}<div class="tvrest" style="grid-template-columns:repeat(${ps.length > 5 ? 2 : 1},1fr)">${rest}</div></div>`
     : `<div class="tvcols" style="grid-template-columns:repeat(${ps.length},1fr)">${ps.map(col).join('')}</div>`;
-  return `<div class="tv"><div class="tvtop"><b class="tvlogo">שנת<span>ו</span>ן</b><span>${sound}<span class="tvcode">משחקים מהטלפון: <b dir="ltr" class="tvurl">${PUBLIC}</b> · קוד <b class="num">${esc(tvCode)}</b></span><button class="tvlink" data-act="tv-exit">יציאה</button></span></div>
-<div class="tvmain"><div class="tvstage">${stage}</div>${play}</div>${phase === 'over' ? confetti() : ''}</div>`;
+  return `<div class="tv ${tvGo ? 'enter go' : ''}"><div class="tvtop"><b class="tvlogo">שנת<span>ו</span>ן</b><span>${sound}<span class="tvcode">משחקים מהטלפון: <b dir="ltr" class="tvurl">${PUBLIC}</b> · קוד <b class="num">${esc(tvCode)}</b></span><button class="tvlink" data-act="tv-exit">יציאה</button></span></div>
+<div class="tvmain"><div class="tvstage">${stage}</div>${play}</div>${tvGo && oc ? `<div class="flash ${oc}"></div>` : ''}${won >= 0 ? confetti(true) + fireworks(16, 'vh') : ''}</div>`;
 }
 // shrinks each timeline on the TV until it fits its panel, whatever the screen and however many cards
 function tvFit() {
@@ -1126,7 +1250,7 @@ ${ps.map((p, i) => `<button class="btn ghost" data-gwho="${i}" style="margin-top
     for (let i = 0; i <= n; i++) {
       const on = G.slot === i, ch = !!G.ch && typeof G.ch === 'object' && G.ch.slot === i;
       const text = on ? `${own ? 'השיר כאן' : 'הבחירה של ' + an} · ${label(i)}` : ch ? `${iCh ? 'הערעור שלך' : cn + ' מערער'}: ${label(i)}` : label(i);
-      h += `<button class="slot ${on ? 'on' : ch ? 'ch' : ''}" data-gslot="${i}" ${open && !(on && !own) ? '' : 'disabled'}><span dir="rtl">${text}</span></button>`;
+      h += `<button class="slot ${on ? 'on' : ch ? 'ch' : ''} ${(on || ch) && ui.pick ? 'pop' : ''}" data-gslot="${i}" ${open && !(on && !own) ? '' : 'disabled'}><span dir="rtl">${text}</span></button>`;
       if (i < n) h += row(cs[i]);
     }
     return h;
@@ -1134,8 +1258,9 @@ ${ps.map((p, i) => `<button class="btn ghost" data-gwho="${i}" style="margin-top
   let body;
   if (phase === 'over') {
     const w = G.winner != null && ps[tvNum(G.winner)] ? ps[tvNum(G.winner)] : null;
-    body = w ? `${confetti()}<div class="win"><p>ניצחון</p><h1>${tvTxt(w.name)}</h1><p><span class="num">${cardsOf(w).length}</span> קלפים בציר</p></div>${rows(w)}`
-      : '<div class="win"><p>החפיסה נגמרה</p><h1>תיקו</h1></div>';
+    const table = ranks(ps.map((p) => [tvTxt(p.name), cardsOf(p).length, tokOf(p)]), goal, w ? tvNum(G.winner) : -1);
+    body = w ? `${confetti()}${fireworks(120, 'px')}<div class="win">${TROPHY}<p>ניצחון</p><h1 class="gold">${tvTxt(w.name)}</h1><p><span class="num">${cardsOf(w).length}</span> קלפים בציר</p></div>${table}<p class="q">הציר המנצח</p>${rows(w)}`
+      : `<div class="win"><p>החפיסה נגמרה</p><h1>תיקו</h1></div>${table}`;
     body += '<p class="tip">משחק חוזר מתחילים מהטלפון של מנהל המשחק.</p>';
   } else if (phase === 'reveal') {
     const res = G.res && typeof G.res === 'object' ? G.res : {}, q = res.q && typeof res.q === 'object' ? res.q : {}, st = String(res.status);
@@ -1147,34 +1272,37 @@ ${ps.map((p, i) => `<button class="btn ghost" data-gwho="${i}" style="margin-top
       : st === 'stolen' ? ['no', res.pos ? 'לא הפעם' : 'לא שם', `הערעור הצליח: הקלף עובר לציר של ${cn}`]
       : ['no', res.pos ? 'לא הפעם' : 'לא שם', 'הקלף יוצא מהמשחק'];
     const yesNo = (title, key, val, plus) => `<div class="sheet"><h2>${title}</h2><div class="row"><button class="btn small ${val === true ? 'gold' : 'ghost'}" data-gq="${key}:1">${val === true ? '✓ ' : ''}נכון${plus || ''}</button><button class="btn small ghost ${val === false ? 'picked' : ''}" data-gq="${key}:0">${val === false ? '✓ ' : ''}לא</button></div></div>`;
-    const asks = (q.me ? yesNo(`${an}: שם השיר והמבצע נאמרו נכון, לפני ההיפוך?`, 'names', res.names) : '')
-      + (q.ch && chP ? yesNo(`${cn}: שם השיר והמבצע נאמרו נכון, לפני ההיפוך?`, 'chnames', res.chn) : '')
-      + (q.bonus ? yesNo(`${an}: שם השיר והמבצע נאמרו נכון?`, 'bonus', G.bonus, ' · +<span class="coin">●</span>') : '');
-    const shown = st === 'stolen' && chP ? chP : act, a = ui.anim;
+    // as on the host phone: the open question stands in the bar at the bottom, an answered one stays on the page
+    const asks = (q.me && st !== 'ask' ? yesNo(`${an}: שם השיר והמבצע נאמרו נכון, לפני ההיפוך?`, 'names', res.names) : '')
+      + (q.ch && chP && st !== 'ask-ch' ? yesNo(`${cn}: שם השיר והמבצע נאמרו נכון, לפני ההיפוך?`, 'chnames', res.chn) : '')
+      + (q.bonus && G.bonus != null ? yesNo(`${an}: שם השיר והמבצע נאמרו נכון?`, 'bonus', G.bonus, ' · +<span class="coin">●</span>') : '');
+    const open = st === 'ask' ? [`${an}: שם השיר והמבצע נאמרו נכון, לפני ההיפוך?`, 'names', '']
+      : st === 'ask-ch' && chP ? [`${cn}: שם השיר והמבצע נאמרו נכון, לפני ההיפוך?`, 'chnames', '']
+      : q.bonus && G.bonus == null ? [`${an}: שם השיר והמבצע נאמרו נכון? תשובה נכונה שווה אסימון <span class="coin">●</span>`, 'bonus', ''] : null;
+    const shown = st === 'stolen' && chP ? chP : act, a = ui.anim, oc = outcome(st, res.bought);
     const same = (c) => c[0] === card[0] && c[1] === card[1] && c[2] === card[2];
-    body = `<p class="verdict ${v[0]} ${a ? 'late' : ''}">${v[1]}</p><p class="sub ${a ? 'late' : ''}">${v[2]}</p>
-<div class="flipwrap ${a ? 'go' : ''}"><div class="big ${decade(tvNum(card[0]))}"><b dir="auto">${tvTxt(card[1])}</b><span class="num">${tvNum(card[0])}</span><i dir="auto">${tvTxt(card[2])}</i></div>${a ? '<div class="cardback">?</div>' : ''}</div>
+    const dock = open && q.wait
+      ? `<div class="dock ask"><div class="col"><p class="dockq">${open[0]}</p><div class="row"><button class="btn yes" data-gq="${open[1]}:1">✓ נכון${open[2]}</button><button class="btn nope" data-gq="${open[1]}:0">✕ לא</button></div></div></div>`
+      : `<div class="dock"><div><button class="btn" data-act="g-next" ${q.wait || g.wait ? 'disabled' : ''}>הבא בתור</button></div></div>`;
+    body = `${a && oc ? `<div class="flash ${oc}"></div>` : ''}<p class="verdict ${v[0]} ${a ? 'late' : ''}">${v[1]}</p><p class="sub ${a ? 'late' : ''}">${v[2]}</p>
+<div class="flipwrap ${a ? 'go' : ''} ${oc}"><div class="big ${decade(tvNum(card[0]))} ${oc === 'lose' ? 'gone' : ''}">${outBadge(oc, cn)}<b dir="auto">${tvTxt(card[1])}</b><span class="num">${tvNum(card[0])}</span><i dir="auto">${tvTxt(card[2])}</i></div>${a ? '<div class="cardback">?</div>' : ''}${a && oc === 'win' ? burst(30, 190, 'px', 0.66) : ''}</div>
 ${res.hit ? '<p class="yearhit">השנה המדויקת! +<span class="coin">●</span></p>' : ''}
-<p class="hint center">שנה שגויה על הקלף? מתקנים בטלפון של מנהל המשחק.</p>
 ${asks}<p class="q">הציר של ${tvTxt(shown.name)}</p>${rows(shown, same)}
-<div class="dock"><div><button class="btn" data-act="g-next" ${q.wait || g.wait ? 'disabled' : ''}>${q.wait ? 'קודם עונים: שם ומבצע נכונים?' : 'הבא בתור'}</button></div></div>`;
+<p class="hint center">שנה שגויה על הקלף? מתקנים בטלפון של מנהל המשחק.</p>
+${dock}`;
   } else if (phase === 'ready') {
     body = mine
       ? `<div class="ready"><p>התור שלך</p><h1>${tvTxt(I.name)}</h1></div><p class="q">הציר שלך<small>${cardsOf(I).length} מתוך ${goal} קלפים</small></p>${rows(I)}
 <div class="dock"><div class="col"><button class="btn" data-act="g-go" ${busy}>▶ מוכנים, נגן את השיר</button><button class="btn ghost small" data-act="g-buy" ${tok < 3 || g.wait ? 'disabled' : ''}>קלף בלי לנחש, במקום להאזין <span class="coin">●●●</span></button></div></div>`
       : `<div class="ready"><p>התור של</p><h1>${an}</h1></div><p class="tip">מחכים ש${an} ילחץ "מוכנים". בתור שלך המסך הזה יתחלף לבד.</p><p class="q">הציר שלך<small>${cardsOf(I).length} מתוך ${goal} קלפים</small></p>${rows(I)}`;
   } else if (mine) {
-    const hint = L === 'o' ? 'מזהים את השיר? אומרים בקול שם ומבצע ומסמנים, לפני ההיפוך. תשובה נכונה שווה אסימון.'
-      : L === 'p' ? 'רמת פרו: הקלף נשאר רק אם המקום נכון וגם נאמרו בקול שם השיר והמבצע, לפני ההיפוך.'
-      : 'רמת מומחה: הקלף נשאר רק אם המקום נכון, נאמרו בקול שם השיר והמבצע, ונכתבה השנה המדויקת. הכול לפני ההיפוך.';
-    const yb = !G.bound ? '' : L === 'e' ? yearBox('השנה המדויקת', 'ברמת מומחה הקלף נשאר רק עם השנה המדויקת. כותבים לפני ההיפוך.')
-      : L === 'o' ? yearBox('יודעים את השנה המדויקת?', 'רשות. מקלידים לפני ההיפוך, וקליעה בול שווה אסימון נוסף.') : '';
+    const guesses = !G.bound ? '' : guessBox(L, `<button data-act="g-claim" class="${G.claim ? 'on' : ''}" ${chP ? 'disabled' : ''}>${G.claim ? '✓ נאמרו שם ומבצע' : 'אומרים שם ומבצע'}</button>`,
+      `<input data-gguess value="${esc(g.guess)}" inputmode="numeric" maxlength="4" placeholder="שנה" autocomplete="off" aria-label="השנה המדויקת">`);
     body = `<p class="turn">התור שלך<b>${tvTxt(I.name)}</b></p>
-<div class="deckcard">${G.bound ? '<p class="live">השיר מתנגן</p><p class="hint">מקשיבים ובוחרים מקום בציר. השם נחשף רק כשהופכים.</p>' : '<p class="hint">השיר נטען…</p>'}
-<div class="acts"><button data-act="g-skip" ${tok < 1 || chP || !G.bound || !tvNum(G.song) || g.wait ? 'disabled' : ''}>שיר אחר <span class="coin">●</span></button>${L === 'o' ? `<button data-act="g-claim" class="${G.claim ? 'on' : ''}" ${!G.bound || chP ? 'disabled' : ''}>${G.claim ? '✓ נאמרו שם ומבצע' : 'אומרים שם ומבצע'}</button>` : ''}</div>
-<p class="hint">${hint}</p></div>
-${yb}<p class="q">איפה השיר בציר הזמן?<small>הציר שלך · ${cardsOf(I).length} קלפים${chP ? ` · ${cn} מערער, אי אפשר לשנות` : ''}</small></p>${line(I, !!G.bound && !chP, true)}
-${G.slot == null ? '' : `<div class="dock"><div><button class="btn" data-act="g-flip" ${G.flip && !g.wait ? '' : 'disabled'}>הופכים</button></div></div>`}`;
+<div class="deckcard">${G.bound ? `<p class="live">השיר מתנגן${eq('eq', 4)}</p><p class="hint">מקשיבים ובוחרים מקום בציר. השם נחשף רק כשהופכים.</p>` : '<p class="hint">השיר נטען…</p>'}
+<div class="acts"><button data-act="g-skip" ${tok < 1 || chP || !G.bound || !tvNum(G.song) || g.wait ? 'disabled' : ''}>לא מכירים? שיר אחר <span class="coin">●</span></button></div></div>
+${guesses}<p class="q">איפה השיר בציר הזמן?<small>הציר שלך · ${cardsOf(I).length} קלפים${chP ? ` · ${cn} מערער, אי אפשר לשנות` : ''}</small></p>${line(I, !!G.bound && !chP, true)}
+${!G.bound ? '' : G.slot == null ? '<div class="dock"><div><button class="btn wait" disabled>בוחרים מקום בציר, ואז הופכים</button></div></div>' : `<div class="dock"><div><button class="btn" data-act="g-flip" ${G.flip && !g.wait ? '' : 'disabled'}>הופכים</button></div></div>`}`;
   } else {
     const canCh = !chP && G.slot != null && tok >= 1 && !!G.bound;
     const extra = L === 'o' ? '' : ` ברמת ${LEVELS[L].name} צריך גם לומר בקול שם ומבצע${L === 'e' ? ' ולכתוב את השנה המדויקת' : ''}, וערעור שמצליח מחזיר את האסימון.`;
@@ -1200,7 +1328,7 @@ function guestTap(e) {
     const i = +d.gslot;
     if (tvNum(G.turn) === g.p) { G.slot = i; gSend('slot', i); }             // shown at once; the host confirms
     else if (g.asking) { g.asking = false; gMove('challenge', i); }
-    fx.tap();
+    ui.pick = true; fx.tap();
   } else if (d.gq) {
     const [k, v] = d.gq.split(':');
     gSend(k, v === '1'); fx.tap();
@@ -1398,8 +1526,9 @@ ${choose}
   : !SECURE
   ? '<p class="how">חיבור לספוטיפיי אפשרי רק כשהמשחק נפתח בכתובת מאובטחת (https), והכתובת הזאת אינה כזאת. המשחק עובד גם בלי חיבור: האפליקציה שולפת קלף ומשמיעה קטע מהשיר.</p>'
   : `<p class="how">רשות. חיבור חד־פעמי, כדי שספוטיפיי ידווח לאפליקציה איזה שיר מתנגן. ב־developer.spotify.com/dashboard יוצרים אפליקציה (Web API), ומדביקים בה את הכתובת הזאת כ־Redirect URI:</p><code>${esc(REDIRECT)}</code><p class="how">אחר כך מעתיקים מעמוד האפליקציה את ה־Client ID ומדביקים כאן. מי שמתחבר ואינו בעל האפליקציה צריך להופיע ב־User Management שלה. דילוג ועצירה מתוך המשחק דורשים פרימיום.</p><div class="name" style="margin-top:10px"><input data-client value="${esc(clientId)}" placeholder="Client ID" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false"></div>${ui.spMsg ? `<p class="warn">${esc(ui.spMsg)}</p>` : ''}<button class="btn ghost small" data-act="login">התחברות לספוטיפיי</button><p class="how" style="margin-top:10px">בלי חיבור המשחק עובד גם כן: האפליקציה שולפת קלף ומשמיעה קטע מהשיר.</p>`}</div>
-${viewTvBox()}${viewPast()}${viewFixes()}<button class="btn" data-act="start" ${short ? 'disabled' : ''}>מתחילים${tok ? '' : ` · <span class="num">${songs.length}</span> שירים`}</button>
-<div class="box how" style="margin-top:14px"><ol>
+${viewTvBox()}${viewPast()}${viewFixes()}
+<div class="dock"><div><button class="btn" data-act="start" ${short ? 'disabled' : ''}>▶ מתחילים${tok ? '' : ` · <span class="num">${songs.length}</span> שירים`}</button></div></div>
+<div class="box how"><ol>
 <li>ההגרלה קובעת מי מתחיל. הראשון שמגיע למספר הקלפים שנבחר מנצח.</li>
 <li>האפליקציה שולפת קלף ומשמיעה את השיר – בלי לגלות מה הוא.</li>
 <li>מי שתורו בוחר איפה השיר נכנס בציר הזמן שלו: <b>לפני, אחרי או בין</b> הקלפים.</li>
@@ -1410,8 +1539,8 @@ ${viewTvBox()}${viewPast()}${viewFixes()}<button class="btn" data-act="start" ${
 <button class="btn ghost small" data-act="tv-mode">המכשיר הזה הוא מסך הטלוויזיה</button>`;
 }
 
-function viewScores() {
-  return `<div class="scores">${S.players.map((p, i) => `<button class="chip ${i === S.turn && S.phase !== 'over' ? 'on' : ''}" data-peek="${i}" aria-label="הציר של ${esc(p.name)}"><i>${esc(p.name)} ‹</i><span class="num">${p.cards.length}<small>/${S.goal}</small></span><u>${coins(p.tokens)}</u>${lvl(p) === 'o' ? '' : `<em>${LEVELS[lvl(p)].name}</em>`}</button>`).join('')}</div>`;
+function viewScores(mark) {          // mark: [player, 'gain' | 'miss'], the one whose score just moved
+  return `<div class="scores">${S.players.map((p, i) => `<button class="chip ${i === S.turn && S.phase !== 'over' ? 'on' : ''} ${mark && mark[0] === i ? mark[1] : ''}" data-peek="${i}" aria-label="הציר של ${esc(p.name)}"><i>${esc(p.name)} ‹</i><span class="num">${p.cards.length}<small>/${S.goal}</small></span><u>${coins(p.tokens)}</u>${lvl(p) === 'o' ? '' : `<em>${LEVELS[lvl(p)].name}</em>`}</button>`).join('')}</div>`;
 }
 
 function viewPeek() {
@@ -1530,10 +1659,42 @@ ${ui.clearAsk
     : '<button class="btn ghost small" data-act="past-clear" style="margin-top:10px">מחיקת ההיסטוריה</button>'}</div>`;
 }
 
-function confetti() {
-  if (!ui.anim) return '';
+// loop: on the TV the confetti keeps falling for as long as the winner is on the screen
+function confetti(loop) {
+  if (!ui.anim && !loop) return '';
   const colors = ['#ff4f8b', '#ffd166', '#3ddc97', '#6d9bff', '#c2410c', '#be185d', '#0f766e', '#6d28d9'];
-  return `<div class="confetti">${Array.from({ length: 54 }, (_, i) => `<i style="left:${(i * 37) % 100}%;background:${colors[i % colors.length]};animation-delay:${((i % 13) * 0.11).toFixed(2)}s;animation-duration:${(2.3 + (i % 5) * 0.4).toFixed(1)}s"></i>`).join('')}</div>`;
+  const now = Date.now() / 1000;
+  return `<div class="confetti">${Array.from({ length: loop ? 44 : 70 }, (_, i) => {
+    const dur = 2.3 + (i % 5) * 0.4, delay = loop ? -((now + i * 0.61) % dur) : (i % 13) * 0.11;
+    return `<i style="left:${(i * 37) % 100}%;background:${colors[i % colors.length]};animation-delay:${delay.toFixed(2)}s;animation-duration:${dur.toFixed(1)}s"></i>`;
+  }).join('')}</div>`;
+}
+// sparks that fly out of one point. unit: px on a phone, vh on the TV. With sync they repeat, in step with the clock
+function burst(n, reach, unit, delay, sync) {
+  const colors = ['#ff4f8b', '#ffd166', '#3ddc97', '#6d9bff', '#ffffff'], now = Date.now() / 1000;
+  return `<span class="burst">${Array.from({ length: n }, (_, i) => {
+    const a = (i / n) * 6.283 + (i % 2) * 0.3, r = reach * (0.55 + ((i * 7) % 5) * 0.11);
+    const d = sync == null ? delay + (i % 3) * 0.03 : -((now + sync) % 1.7);
+    const sz = ((unit === 'px' ? 12 : 2) * (0.7 + (i % 3) * 0.3)).toFixed(1) + unit;
+    return `<i style="--x:${(Math.cos(a) * r).toFixed(1)}${unit};--y:${(Math.sin(a) * r).toFixed(1)}${unit};width:${sz};height:${sz};background:${colors[i % colors.length]};animation-delay:${d.toFixed(2)}s"></i>`;
+  }).join('')}</span>`;
+}
+function fireworks(reach, unit) {
+  const at = [[18, 22, 0], [80, 18, 0.55], [50, 11, 1.1], [30, 46, 0.3], [72, 48, 0.85]];
+  return `<div class="fireworks">${at.map(([x, y, s]) => `<div style="position:absolute;left:${x}%;top:${y}%">${burst(14, reach, unit, 0, s)}</div>`).join('')}</div>`;
+}
+// bars that move with the music
+function eq(cls, n) {
+  return `<span class="${cls}" aria-hidden="true">${Array.from({ length: n }, (_, i) => { const dur = 0.7 + ((i * 3) % 5) * 0.12; return `<i style="animation-duration:${dur.toFixed(2)}s;animation-delay:-${((Date.now() / 1000 + i * 0.23) % dur).toFixed(2)}s"></i>`; }).join('')}</span>`;
+}
+const TROPHY = '<svg class="trophy" viewBox="0 0 64 64" aria-hidden="true"><path fill="#ffd166" fill-rule="evenodd" d="M18 8h28v6h10v6c0 8-5 13-11 14-2 5-6 8-10 9v7h9v6H20v-6h9v-7c-4-1-8-4-10-9C13 33 8 28 8 20v-6h10V8zm0 12h-4c0 4 2 7 5 8-1-2-1-5-1-8zm28 0c0 3 0 6-1 8 3-1 5-4 5-8h-4z"/></svg>';
+// what became of the card that was just turned: it stayed, it left the game, or a challenger took it
+const outcome = (st, bought) => (bought || st === 'kept' ? 'win' : st === 'out' ? 'lose' : st === 'stolen' ? 'steal' : '');
+const outBadge = (oc, taker) => (oc === 'win' ? '<span class="badge ok">✓ נשאר בציר</span>' : oc === 'lose' ? '<span class="badge no">✕ יצא מהמשחק</span>' : oc === 'steal' ? `<span class="badge gold">עובר אל ${taker}</span>` : '');
+// the table at the end. rows: [name as safe text, cards, tokens], in the players' order
+function ranks(rows, goal, win) {
+  const order = rows.map((r, i) => ({ r, i })).sort((a, b) => (b.i === win) - (a.i === win) || b.r[1] - a.r[1] || a.i - b.i);
+  return `<p class="q">טבלת הסיום</p>${order.map((o, k) => `<div class="rank ${o.i === win ? 'first' : ''}" style="animation-delay:${(0.25 + k * 0.09).toFixed(2)}s"><i class="medal m${k + 1} num">${k + 1}</i><b>${o.r[0]}</b><u class="coin">${coins(o.r[2])}</u><span class="num">${o.r[1]}<small>/${goal}</small></span></div>`).join('')}`;
 }
 
 function viewTimeline(p, pick) {
@@ -1542,7 +1703,7 @@ function viewTimeline(p, pick) {
   let h = '';
   for (let i = 0; i <= n; i++) {
     const mine = S.slot === i, theirs = S.challenge && S.challenge.slot === i;
-    const cls = mine ? 'on' : theirs ? 'ch' : '';
+    const cls = (mine ? 'on' : theirs ? 'ch' : '') + ((mine || theirs) && ui.pick ? ' pop' : '');
     const text = mine ? `השיר כאן · ${label(i)}` : theirs ? `${esc(S.players[S.challenge.p].name)} מערער: ${label(i)}` : label(i);
     const off = (pick === 'where' && mine) || (!pick && S.challenge);
     h += `<button class="slot ${cls}" data-slot="${i}" ${off ? 'disabled' : ''}><span dir="rtl">${text}</span></button>`;
@@ -1551,12 +1712,21 @@ function viewTimeline(p, pick) {
   return h;
 }
 
+// what a player declares before the flip stands in one box: name and artist said aloud, and the exact year
+function guessBox(L, claim, input, more) {
+  const hint = L === 'o' ? 'לפני ההיפוך: אומרים בקול שם ומבצע ומסמנים כאן, ומי שיודע מקליד גם את השנה המדויקת. כל אחד מהם שווה אסימון <span class="coin">●</span>'
+    : L === 'p' ? 'רמת פרו: הקלף נשאר רק אם המקום נכון וגם נאמרו בקול שם השיר והמבצע, לפני ההיפוך.'
+    : 'רמת מומחה: הקלף נשאר רק אם המקום נכון, נאמרו בקול שם השיר והמבצע, ונכתבה השנה המדויקת. הכול לפני ההיפוך.';
+  const row = L === 'o' ? `<div class="grow">${claim}${input}</div>` : L === 'e' ? `<div class="grow"><label>השנה המדויקת</label>${input}</div>` : '';
+  return `<div class="guessbox"><p class="hint">${hint}</p>${row}${more || ''}</div>`;
+}
+
 function viewListen() {
   const p = me(), s = cur(), clip = hasClip(), sp = S.mode === 'sp', L = lvl(p);
   const c = S.challenge ? S.players[S.challenge.p] : null, CL = c ? lvl(c) : 'o';
   const player = sp
     ? (ui.busy ? '<p class="hint">בודק מה מתנגן…</p>'
-      : s ? `<p class="live">השיר מתנגן בספוטיפיי</p>${ui.dev ? `<p class="hint" style="margin-top:0">מתנגן ב: <b dir="auto">${esc(ui.dev)}</b></p>` : ''}${ui.changed ? '<p class="warn" style="margin-bottom:6px">בספוטיפיי מתנגן עכשיו שיר אחר מזה שהמשחק קלט.</p><button class="btn small" data-act="sync">לעבור לשיר שמתנגן עכשיו</button>' : ''}<p class="hint">מקשיבים ובוחרים מקום בציר. השם נחשף רק כשהופכים.</p>${tvSpCta()}<div class="acts"><button data-act="pp">${ui.paused ? 'המשך ניגון' : 'עצירה'}</button><button data-act="sync">סנכרון</button><button data-act="devices">מכשיר ניגון</button></div>`
+      : s ? `<p class="live">${ui.paused ? 'השיר בהשהיה' : 'השיר מתנגן בספוטיפיי' + eq('eq', 4)}</p>${ui.dev ? `<p class="hint" style="margin-top:0">מתנגן ב: <b dir="auto">${esc(ui.dev)}</b></p>` : ''}${ui.changed ? '<p class="warn" style="margin-bottom:6px">בספוטיפיי מתנגן עכשיו שיר אחר מזה שהמשחק קלט.</p><button class="btn small" data-act="sync">לעבור לשיר שמתנגן עכשיו</button>' : ''}<p class="hint">מקשיבים ובוחרים מקום בציר. השם נחשף רק כשהופכים.</p>${tvSpCta()}<div class="acts"><button data-act="pp">${ui.paused ? 'המשך ניגון' : 'עצירה'}</button><button data-act="sync">סנכרון</button><button data-act="devices">מכשיר ניגון</button></div>`
       : `<p class="warn">${ui.msg || 'לוחצים סנכרון כדי לבדוק מה מתנגן.'}</p><button class="btn small" data-act="sync">סנכרון</button>`)
     : clip
     ? `<button class="play ${au.paused ? '' : 'on'}" data-act="play" aria-label="נגן">${au.paused ? '▶' : '❚❚'}</button><div class="bar"><div id="prog"></div></div><p class="hint">קטע של חצי דקה מהשיר, חוזר על עצמו עד התור הבא.</p>`
@@ -1572,24 +1742,21 @@ function viewListen() {
       : `<p class="q">איפה השיר בציר הזמן?<small>הציר של ${esc(p.name)} · ${p.cards.length} קלפים</small></p>${S.n <= S.players.length ? '<p class="tip">לוחצים על המקום שבו השיר נכנס. אפשר לשנות עד שלוחצים "הופכים".</p>' : ''}`;
     body = head + viewTimeline(p, ui.asking);
   }
-  const yearBox = (who, title, val, note) => `<label class="yearin"><span>${title}<small>${note}</small></span><input data-guess="${who}" value="${val || ''}" inputmode="numeric" maxlength="4" placeholder="שנה" autocomplete="off" aria-label="${title}"></label>`;
+  const yearIn = (who, val, label) => `<input data-guess="${who}" value="${val || ''}" inputmode="numeric" maxlength="4" placeholder="שנה" autocomplete="off" aria-label="${label}">`;
   const guesses = ui.asking || !s ? ''
-    : (L === 'e' ? yearBox('me', `${esc(p.name)}: השנה המדויקת`, S.guess, 'ברמת מומחה הקלף נשאר רק עם השנה המדויקת. כותבים לפני ההיפוך.')
-      : L === 'o' ? yearBox('me', `${esc(p.name)}: יודעים את השנה המדויקת?`, S.guess, 'רשות. מקלידים לפני ההיפוך, וקליעה בול שווה אסימון נוסף.') : '')
-    + (c && S.challenge.slot != null && CL === 'e' ? yearBox('ch', `${esc(c.name)}: השנה המדויקת`, S.challenge.guess, 'ערעור ברמת מומחה דורש גם את השנה המדויקת.') : '');
+    : guessBox(L, `<button data-act="claim" class="${S.claim ? 'on' : ''}" ${S.challenge ? 'disabled' : ''}>${S.claim ? '✓ נאמרו שם ומבצע' : 'אומרים שם ומבצע'}</button>`, yearIn('me', S.guess, 'השנה המדויקת'),
+      c && S.challenge.slot != null && CL === 'e' ? `<div class="grow"><label>${esc(c.name)}: השנה המדויקת, חובה בערעור ברמת מומחה</label>${yearIn('ch', S.challenge.guess, 'השנה המדויקת של המערער')}</div>` : '');
   const canChallenge = S.players.some((q, i) => i !== S.turn && q.tokens > 0);
-  const dock = S.slot == null || ui.asking || !s ? '' : `<div class="dock"><div>
+  const dock = ui.asking || !s ? ''
+    : S.slot == null ? '<div class="dock"><div><button class="btn wait" disabled>בוחרים מקום בציר, ואז הופכים</button></div></div>'
+    : `<div class="dock"><div>
 <button class="btn" data-act="flip" ${canFlip() ? '' : 'disabled'}>הופכים</button>
 ${S.challenge ? '<button class="btn ghost" data-act="unchallenge">בלי ערעור</button>' : `<button class="btn ghost" data-act="ask" ${canChallenge ? '' : 'disabled'}>ערעור <span class="coin">●</span></button>`}
 </div></div>`;
-  const levelHint = L === 'o' ? 'מזהים את השיר? אומרים בקול שם ומבצע ומסמנים, לפני ההיפוך. תשובה נכונה שווה אסימון.'
-    : L === 'p' ? 'רמת פרו: הקלף נשאר רק אם המקום נכון וגם נאמרו בקול שם השיר והמבצע, לפני ההיפוך.'
-    : 'רמת מומחה: הקלף נשאר רק אם המקום נכון, נאמרו בקול שם השיר והמבצע, ונכתבה השנה המדויקת. הכול לפני ההיפוך.';
   return `${viewTop()}${viewScores()}
 <p class="turn">התור של<b>${esc(p.name)}</b></p>
 <div class="deckcard">${player}
-<div class="acts"><button data-act="skip" ${p.tokens < 1 || (!sp && !S.deck.length) || S.challenge || ui.busy ? 'disabled' : ''}>שיר אחר <span class="coin">●</span></button>${L === 'o' ? `<button data-act="claim" class="${S.claim ? 'on' : ''}" ${!s || S.challenge ? 'disabled' : ''}>${S.claim ? '✓ נאמרו שם ומבצע' : 'אומרים שם ומבצע'}</button>` : ''}</div>
-<p class="hint">${levelHint}</p></div>
+<div class="acts"><button data-act="skip" ${p.tokens < 1 || (!sp && !S.deck.length) || S.challenge || ui.busy ? 'disabled' : ''}>לא מכירים? שיר אחר <span class="coin">●</span></button></div></div>
 ${guesses}${body}${dock}`;
 }
 
@@ -1610,13 +1777,19 @@ function viewReveal() {
   const shown = st === 'stolen' ? c : p;
   const yesNo = (title, yes, no, val) => `<div class="sheet"><h2>${title}</h2><div class="row"><button class="btn small ${val === true ? 'gold' : 'ghost'}" data-act="${yes}">${val === true ? '✓ ' : ''}נכון</button><button class="btn small ghost ${val === false ? 'picked' : ''}" data-act="${no}">${val === false ? '✓ ' : ''}לא</button></div></div>`;
   // Pro and Expert: artist and title decide whether the card stays, so the table confirms them here
-  const askMe = !r.bought && L !== 'o' && r.pos && r.year ? yesNo(`${pn}: שם השיר והמבצע נאמרו נכון, לפני ההיפוך?`, 'names-yes', 'names-no', r.names) : '';
-  const askCh = c && CL !== 'o' && st !== 'kept' && st !== 'ask' && r.ch.pos && r.ch.year ? yesNo(`${cn}: שם השיר והמבצע נאמרו נכון, לפני ההיפוך?`, 'ch-yes', 'ch-no', r.ch.names) : '';
+  // the question that is still open is asked in the bar at the bottom; once answered it stays on the page, where the answer can be changed
+  const askMe = !r.bought && L !== 'o' && r.pos && r.year && st !== 'ask' ? yesNo(`${pn}: שם השיר והמבצע נאמרו נכון, לפני ההיפוך?`, 'names-yes', 'names-no', r.names) : '';
+  const askCh = c && CL !== 'o' && st !== 'kept' && st !== 'ask' && st !== 'ask-ch' && r.ch.pos && r.ch.year ? yesNo(`${cn}: שם השיר והמבצע נאמרו נכון, לפני ההיפוך?`, 'ch-yes', 'ch-no', r.ch.names) : '';
   // Original: artist and title are worth a token
   const asks = S.claim && !r.bought && L === 'o', maxed = p.tokens >= MAX_TOKENS;
   const claim = !asks ? ''
     : maxed ? `<p class="hint center">ל${pn} כבר יש ${MAX_TOKENS} אסימונים, אי אפשר להרוויח עוד.</p>`
+    : S.bonus == null ? ''
     : `<div class="sheet"><h2>${pn}: שם השיר והמבצע נאמרו נכון?</h2><div class="row"><button class="btn small ${S.bonus === true ? 'gold' : 'ghost'}" data-act="bonus-yes">${S.bonus === true ? '✓ ' : ''}נכון · +<span class="coin">●</span></button><button class="btn small ghost ${S.bonus === false ? 'picked' : ''}" data-act="bonus-no">${S.bonus === false ? '✓ ' : ''}לא</button></div></div>`;
+  const open = st === 'ask' ? [`${pn}: שם השיר והמבצע נאמרו נכון, לפני ההיפוך?`, 'names-yes', 'names-no', '']
+    : st === 'ask-ch' ? [`${cn}: שם השיר והמבצע נאמרו נכון, לפני ההיפוך?`, 'ch-yes', 'ch-no', '']
+    : asks && !maxed && S.bonus == null ? [`${pn}: שם השיר והמבצע נאמרו נכון? תשובה נכונה שווה אסימון <span class="coin">●</span>`, 'bonus-yes', 'bonus-no', ''] : null;
+  const oc = outcome(st, r.bought);
   const late = !S.claim && !r.bought && L === 'o' && !maxed ? '<button class="linkbtn" data-act="claim-late">נאמרו שם ומבצע ושכחנו לסמן? מתקנים כאן</button>' : '';
   // Original: the exact year, typed before the flip, is worth a token of its own
   const yearLine = L !== 'o' || r.bought || !S.guess ? ''
@@ -1629,14 +1802,18 @@ function viewReveal() {
   const fixer = ui.fix
     ? `<div class="sheet"><h2>מה השנה הנכונה?</h2><div class="fixrow"><input data-fix value="${s.y}" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="השנה הנכונה"><button class="btn small" data-act="fix-save">שמירה</button><button class="btn ghost small" data-act="fix-cancel">ביטול</button></div><p class="hint">השנה שבה השיר יצא לראשונה. המהלך נשפט מחדש לפי התיקון, והתיקון נשמר גם למשחקים הבאים.</p></div>`
     : '<button class="linkbtn" data-act="fix-open">השנה שגויה? מתקנים כאן</button>';
-  return `${viewTop()}${viewScores()}
+  const mark = !a || !oc ? null : [oc === 'steal' ? S.challenge.p : S.turn, oc === 'lose' ? 'miss' : 'gain'];
+  const dock = open && waiting
+    ? `<div class="dock ask"><div class="col"><p class="dockq">${open[0]}</p><div class="row"><button class="btn yes" data-act="${open[1]}">✓ נכון${open[3]}</button><button class="btn nope" data-act="${open[2]}">✕ לא</button></div></div></div>`
+    : '<div class="dock"><div><button class="btn" data-act="next">הבא בתור</button></div></div>';
+  return `${viewTop()}${viewScores(mark)}${a && oc ? `<div class="flash ${oc}"></div>` : ''}
 <p class="verdict ${verdict[0]} ${a ? 'late' : ''}">${verdict[1]}</p><p class="sub ${a ? 'late' : ''}">${verdict[2]}</p>
-<div class="flipwrap ${a ? 'go' : ''}"><div class="big ${decade(s.y)}"><b dir="auto">${esc(s.a)}</b><span class="num">${s.y}</span><i dir="auto">${esc(s.t)}</i><a href="${spotify(s.id)}" target="_blank" rel="noopener">לשיר המלא בספוטיפיי ↗</a></div>${a ? '<div class="cardback">?</div>' : ''}</div>
-${yearLine}${note}${fixer}
-${askMe}${askCh}${claim}${late}
+<div class="flipwrap ${a ? 'go' : ''} ${oc}"><div class="big ${decade(s.y)} ${oc === 'lose' ? 'gone' : ''}">${outBadge(oc, cn)}<b dir="auto">${esc(s.a)}</b><span class="num">${s.y}</span><i dir="auto">${esc(s.t)}</i><a href="${spotify(s.id)}" target="_blank" rel="noopener">לשיר המלא בספוטיפיי ↗</a></div>${a ? '<div class="cardback">?</div>' : ''}${a && oc === 'win' ? burst(30, 190, 'px', 0.66) : ''}</div>
+${yearLine}${askMe}${askCh}${claim}
 <p class="q">הציר של ${esc(shown.name)}</p>
-${shown.cards.map((id) => tcard(id, id === S.cur ? 'new' : '')).join('')}
-<div class="dock"><div><button class="btn" data-act="next" ${waiting ? 'disabled' : ''}>${waiting ? 'קודם עונים: שם ומבצע נכונים?' : 'הבא בתור'}</button></div></div>`;
+${shown.cards.map((id) => tcard(id, id === S.cur ? (a ? 'new in' : 'new') : '')).join('')}
+${note}${fixer}${late}
+${dock}`;
 }
 
 function viewOver() {
@@ -1647,15 +1824,17 @@ function viewOver() {
 ${tied.map((p) => `<p class="q">הציר של ${esc(p.name)}</p>${p.cards.map((id) => tcard(id)).join('')}`).join('')}${again}`;
   }
   const w = S.players[S.winner];
-  return `${confetti()}${viewScores()}<div class="win"><p>${S.out ? 'החפיסה נגמרה · ניצחון' : 'ניצחון'}</p><h1>${esc(w.name)}</h1><p><span class="num">${w.cards.length}</span> קלפים בציר</p></div>
-${w.cards.map((id) => tcard(id)).join('')}${again}`;
+  return `${confetti()}${fireworks(120, 'px')}${viewScores()}<div class="win">${TROPHY}<p>${S.out ? 'החפיסה נגמרה · ניצחון' : 'ניצחון'}</p><h1 class="gold">${esc(w.name)}</h1><p><span class="num">${w.cards.length}</span> קלפים בציר</p></div>
+${ranks(S.players.map((p) => [esc(p.name), p.cards.length, p.tokens]), S.goal, S.winner)}
+<p class="q">הציר המנצח</p>${w.cards.map((id) => tcard(id)).join('')}${again}`;
 }
 
 function render() {
-  if (TVMODE) { app.innerHTML = viewTV(); tvFit(); ui.anim = false; const first = $('[autofocus]'); if (first) first.focus(); return; }
+  if (TVMODE) { app.innerHTML = viewTV(); tvFit(); ui.anim = false; tvGo = false; tvPop = false; const first = $('[autofocus]'); if (first) first.focus(); return; }
   if (gOn()) {          // a player's phone: the year being typed keeps its place across the redraw
     const a = document.activeElement, typing = !!(a && a.dataset && a.dataset.gguess != null), val = typing ? a.value : '';
-    app.innerHTML = viewGuest(); ui.anim = false;
+    app.innerHTML = viewGuest(); ui.anim = false; ui.pick = false;
+    const k = g.key + '|' + g.p; app.classList.toggle('enter', k !== ui.key); ui.key = k;
     if (typing) { const n = $('[data-gguess]'); if (n) { n.value = val; n.focus(); } }
     return;
   }
@@ -1668,7 +1847,10 @@ function render() {
   app.innerHTML = (!S ? viewSetup() : S.phase === 'over' ? viewOver() : S.phase === 'reveal' ? viewReveal() : S.phase === 'ready' ? viewReady() : viewListen())
     + (S && ui.peek != null ? viewPeek() : '') + (ui.sheet && (S || ui.sheet === 'devices') ? viewSheet() : '');
   if (keep) { const n = $(keep); if (n) { n.value = typed; n.focus(); } }
-  ui.anim = false;
+  // a new screen of the game makes its entrance once
+  const key = S ? [S.phase, S.n, S.turn].join('|') : 'setup';
+  app.classList.toggle('enter', key !== ui.key); ui.key = key;
+  ui.anim = false; ui.pick = false;
   tv.shown = tvStatus(); tvPush();
 }
 
@@ -1713,7 +1895,7 @@ app.addEventListener('click', (e) => {
     const i = +d.slot;
     if (ui.asking === 'where') { S.challenge.slot = i; ui.asking = null; }
     else S.slot = i;
-    fx.tap();
+    ui.pick = true; fx.tap();
   } else switch (d.act) {
     case 'add': setup.names.push(''); setup.levels.push('o'); break;
     case 'login': login(); return;
